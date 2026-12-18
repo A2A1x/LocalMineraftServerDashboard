@@ -69,6 +69,10 @@ Start / stop the [companion bot](https://github.com/A2A1x/MinecraftServerDiscord
 `.env` settings (channel, guild, the server it polls, poll interval) and watch its output. Your
 `DISCORD_TOKEN` is kept in the `.env` and never shown.
 
+The bot follows whichever server is running: its log path, port and RCON login come from that
+server's folder, and it restarts when you switch servers. To show a modpack link, put the URL
+in a `modpack.txt` in the server's folder; servers without one show no link.
+
 ### Tunnel
 
 ![Tunnel tab](docs/tunnel.png)

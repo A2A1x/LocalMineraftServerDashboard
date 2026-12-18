@@ -11,6 +11,7 @@ from app import (
     HERE,
     _NBT,
     _NAME_RE,
+    _bot_server_env,
     _entity_scalar,
     _fmt_enchant,
     _idle_action,
@@ -331,6 +332,18 @@ def test_jvm_memory():
         assert _read_mem(d) == {"xmx": "12G", "xms": "6G"}
         assert _set_mem(d, "", "8192M") == 1                # blank value leaves that key alone
         assert _read_mem(d) == {"xmx": "12G", "xms": "8192M"}
+
+
+def test_bot_server_env():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "server.properties").write_text("server-port=25566\nrcon.port=25580\nrcon.password=pw\n")
+        env = _bot_server_env(d)
+        assert env["MODPACK_URL"] == ""                    # no modpack.txt -> no link, even if .env has one
+        assert env == {**env, "MC_PORT": "25566", "RCON_PORT": "25580", "RCON_PASSWORD": "pw",
+                       "LOG_PATH": str(d / "logs" / "latest.log")}
+        (d / "modpack.txt").write_text("https://example.com/pack.zip\n")
+        assert _bot_server_env(d)["MODPACK_URL"] == "https://example.com/pack.zip"
 
 
 if __name__ == "__main__":

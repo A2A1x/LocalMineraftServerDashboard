@@ -478,13 +478,15 @@ def _launch_server(match: dict, script: str) -> int:
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        text=True, errors="replace",  # mod output can hold bytes cp1252 cannot decode; a dead reader deadlocks the server
         bufsize=1,
         creationflags=NO_WINDOW,
     )
     SERVER = Proc(popen, match["name"])
     SERVER_META = _server_meta(folder)
     _remember_server(match["name"], script)  # for Start All next time
+    if BOT and BOT.alive():
+        _launch_bot()  # bot settings are per-server; restart it onto this one
     _playit_run("start")  # the tunnel comes up with the server
     return killed
 
@@ -1226,7 +1228,7 @@ def _set_mem(folder: Path, xmx: str, xms: str) -> int:
 
 
 def _list_mods(folder: Path) -> list:
-    mdir = folder / "mods"
+    mdir = folder / "mods" if (folder / "mods").is_dir() else folder / "plugins"  # Paper servers keep jars in plugins/
     return sorted(p.name for p in mdir.glob("*.jar")) if mdir.is_dir() else []
 
 
@@ -1486,17 +1488,34 @@ def _kill_existing_bots() -> int:
     return len(victims)
 
 
+def _bot_server_env(folder: Path) -> dict:
+    """Per-server bot settings. The bot's os.environ.setdefault lets these beat
+    .env, so a vanilla server never shows another server's modpack link."""
+    props = read_properties(folder / "server.properties")
+    pack = folder / "modpack.txt"  # optional: one line, the modpack download URL
+    return {
+        "MODPACK_URL": pack.read_text(encoding="utf-8").strip() if pack.is_file() else "",
+        "LOG_PATH": str(folder / "logs" / "latest.log"),
+        "MC_PORT": props.get("server-port") or "25565",
+        "RCON_PORT": props.get("rcon.port") or "25575",
+        "RCON_PASSWORD": props.get("rcon.password", ""),
+    }
+
+
 def _launch_bot() -> int:
     """Launch the bot (killing any existing one first). Returns replaced count."""
     global BOT
     killed = _kill_existing_bots()  # guard: no duplicate bots
+    name = SERVER.label if SERVER and SERVER.alive() else _load_state().get("last_server")
+    s = _server_by_name(name) if name else None
     popen = subprocess.Popen(
         ["py", "bot.py"],
         cwd=str(BOT_DIR),
+        env={**os.environ, **(_bot_server_env(Path(s["path"])) if s else {})},
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        text=True, errors="replace",
         bufsize=1,
         creationflags=NO_WINDOW,
     )
