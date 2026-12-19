@@ -23,6 +23,7 @@ from app import (
     _nbt_items,
     _nbt_vitals,
     _parse_inventory,
+    _snbt_item,
     _prune_backups,
     _read_mem,
     _set_mem,
@@ -236,6 +237,10 @@ def test_parse_inventory():
     assert sword["enchants"] == ["Sharpness V"]              # enchant read from nested tag
     assert "enchants" not in next(it for it in items if it["slot"] == 9)
     assert _parse_inventory("") == []
+    # 26.x `data get` cuts an item at its first nested value; top-level fields still read
+    cut = '{Slot: 3b, id: "minecraft:stone_sword", count: 1, components: {"minecraft:damage": ...'
+    assert _snbt_item(cut) == {"slot": 3, "id": "minecraft:stone_sword", "count": 1}
+    assert _snbt_item('{id: "minecraft:shield", count: 1}')["slot"] is None   # equipment entry
 
 
 def test_enchants():

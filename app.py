@@ -696,7 +696,11 @@ def _offline_playerdata(folder: Path, name: str):
     uuid = _player_uuid(folder, name)
     if not folder or not uuid:
         return None
-    dat = folder / _level_name(folder) / "playerdata" / f"{uuid}.dat"
+    base = folder / _level_name(folder)
+    dat = next((p for p in (base / "players" / "data" / f"{uuid}.dat",  # 26.x
+                            base / "playerdata" / f"{uuid}.dat") if p.is_file()), None)
+    if not dat:
+        return None
     try:
         return _NBT(dat.read_bytes()).parse()
     except (OSError, ValueError, EOFError, struct.error, gzip.BadGzipFile):
@@ -918,6 +922,24 @@ def _nbt_enchants(it):
     return out
 
 
+def _snbt_item(elem):
+    """One item compound -> {slot, id, count[, enchants]}, or None. Tolerates a
+    compound cut short by 26.x's '...' abbreviation: Slot/id/count come first."""
+    top = _snbt_top_scalars(elem)
+    mid = re.search(r'\bid:\s*"([^"]+)"', top)
+    if not mid:
+        return None
+    mslot = re.search(r"\bSlot:\s*(-?\d+)", top)
+    mcount = re.search(r"\b[Cc]ount:\s*(\d+)", top)
+    entry = {"slot": int(mslot.group(1)) if mslot else None,
+             "id": mid.group(1),
+             "count": int(mcount.group(1)) if mcount else 1}
+    ench = _snbt_enchants(elem)
+    if ench:
+        entry["enchants"] = ench
+    return entry
+
+
 def _parse_inventory(snbt):
     """Parse a player Inventory SNBT list into [{slot, id, count, enchants}]."""
     if not snbt:
@@ -925,22 +947,40 @@ def _parse_inventory(snbt):
     s = snbt.strip()
     if s.startswith("[") and s.endswith("]"):
         s = s[1:-1]
-    items = []
-    for elem in _snbt_top_elements(s):
-        top = _snbt_top_scalars(elem)
-        mid = re.search(r'\bid:\s*"([^"]+)"', top)
-        if not mid:
-            continue
-        mslot = re.search(r"\bSlot:\s*(-?\d+)", top)
-        mcount = re.search(r"\b[Cc]ount:\s*(\d+)", top)
-        entry = {"slot": int(mslot.group(1)) if mslot else None,
-                 "id": mid.group(1),
-                 "count": int(mcount.group(1)) if mcount else 1}
-        ench = _snbt_enchants(elem)
-        if ench:
-            entry["enchants"] = ench
-        items.append(entry)
-    return items
+    return [e for e in map(_snbt_item, _snbt_top_elements(s)) if e]
+
+
+# 1.21.5+ keeps armor/offhand in 'equipment'; map to the slot ids the UI lays out.
+EQUIPMENT_SLOTS = {"head": 103, "chest": 102, "legs": 101, "feet": 100, "offhand": -106}
+INVENTORY_PATHS = [f"Inventory[{i}]" for i in range(41)] + [f"equipment.{k}" for k in EQUIPMENT_SLOTS]
+ENDER_PATHS = [f"EnderItems[{i}]" for i in range(27)]
+
+
+def _rcon_items(name, paths):
+    """Read a live player's items one entry at a time. 26.x `data get` abbreviates
+    nested values ('...') and drops the rest, so a whole-list read returns at most
+    one partial item. Each entry's Slot/id/count precede the cut; enchants are
+    read from their component directly (a top-level map, so never abbreviated)."""
+    res = _rcon_query_multi([f"data get entity {name} {p}" for p in paths]) or []
+    found = []
+    for p, r in zip(paths, res):
+        v = _entity_scalar(r)
+        it = _snbt_item(v) if v and v.startswith("{") else None
+        if it:
+            if p.startswith("equipment."):
+                it["slot"] = EQUIPMENT_SLOTS[p.split(".", 1)[1]]
+            found.append((p, it))
+    if not found:
+        return []
+    keys = ("enchantments", "stored_enchantments")
+    ench = _rcon_query_multi([f'data get entity {name} {p}.components."minecraft:{k}"'
+                              for p, _ in found for k in keys]) or []
+    for i, (_, it) in enumerate(found):
+        lines = [_fmt_enchant(eid, int(lvl)) for r in ench[2 * i:2 * i + 2]
+                 for eid, lvl in re.findall(r'"([^"]+)":\s*(\d+)', _entity_scalar(r) or "")]
+        if lines:
+            it["enchants"] = lines
+    return [it for _, it in found]
 
 
 _ICON_INDEX = {}  # folder -> {(ns, name): (jar, entry, kind)}
@@ -1008,17 +1048,18 @@ def api_player_inventory():
     if not _NAME_RE.fullmatch(name):
         return jsonify({"error": "Invalid player name."}), 400
     online = name in _online_names()
-    if online:  # live entity over RCON — both reads share one connection
-        res = _rcon_query_multi([f"data get entity {name} Inventory",
-                                 f"data get entity {name} EnderItems"]) or [None, None]
-        items = _parse_inventory(_entity_scalar(res[0]))
-        ender = _parse_inventory(_entity_scalar(res[1]))
+    if online:  # live entity over RCON
+        items = _rcon_items(name, INVENTORY_PATHS)
+        ender = _rcon_items(name, ENDER_PATHS)
     else:       # last-saved player.dat
         folder = _current_server_folder()
         nbt = _offline_playerdata(folder, name) if folder else None
         if not nbt:
             return jsonify({"online": False, "items": [], "ender": []})
-        items = _nbt_items(nbt.get("Inventory"))
+        equip = nbt.get("equipment") if isinstance(nbt.get("equipment"), dict) else {}
+        items = _nbt_items(nbt.get("Inventory")) + _nbt_items(
+            [{**v, "Slot": EQUIPMENT_SLOTS[k]} for k, v in equip.items()
+             if k in EQUIPMENT_SLOTS and isinstance(v, dict)])
         ender = _nbt_items(nbt.get("EnderItems"))
     for it in items + ender:
         it["texture"] = _texture_for(it["id"])
