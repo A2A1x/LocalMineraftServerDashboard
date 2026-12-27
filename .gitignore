@@ -4,6 +4,7 @@ __pycache__/
 # machine-specific / runtime — keep local, never publish
 config.json
 state.json
+icon-cache/
 .env
 # built app
 MinecraftDashboard.exe

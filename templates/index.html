@@ -6,378 +6,260 @@
 <title>Minecraft Server Dashboard</title>
 <link rel="icon" href="/static/icon.png">
 <style>
+  /* Stone neutrals; grass green means running / primary, amber and red mean trouble. Nothing else is coloured. */
   :root {
     color-scheme: dark;
-    --bg: #0a0c10; --side: #0d1015; --panel: #12151b; --panel2: #171b23; --inset: #0b0d12;
-    --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
-    --text: #e9ecf1; --muted: #8b94a4; --dim: #5d6574;
-    --ok: #3ddc84; --mid: #f5b945; --bad: #ff5f5f; --blue: #6ea8ff; --violet: #b18cff;
-    --r: 14px;
+    --bg: #171716; --side: #1d1d1b; --panel: #232321; --hover: #2d2d2a; --inset: #121211;
+    --line: #353531; --edge: #4b4b45;
+    --text: #e8e6df; --muted: #aaa79d; --dim: #8d8a80;
+    --ok: #7cc65a; --mid: #e3ac42; --bad: #ef7a68;
+    --r: 3px;
     --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; font: 13.5px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-         background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
-  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
-    background: radial-gradient(900px 520px at 20% -12%, rgba(61,220,132,.07), transparent 60%),
-                radial-gradient(700px 420px at 105% 0%, rgba(110,168,255,.06), transparent 60%); }
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
-  ::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.16); }
-  ::selection { background: rgba(110,168,255,.35); }
-  :focus-visible { outline: 2px solid rgba(110,168,255,.7); outline-offset: 2px; }
+  html { scrollbar-gutter: stable; }
+  body { margin: 0; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-thumb { background: #45453f; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #5d5d55; }
+  ::selection { background: #4d6b3f; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
   .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   /* layout */
-  .app { display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; }
-  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 20px;
-          padding: 18px 12px; background: var(--side); border-right: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px; }
-  .brand svg { width: 30px; height: 30px; filter: drop-shadow(0 4px 14px rgba(61,220,132,.28)); }
-  .brand b { display: block; font-size: 14px; }
-  .brand small { display: block; color: var(--dim); font-size: 11px; margin-top: -2px; }
-  .nav { display: flex; flex-direction: column; gap: 2px; }
-  .nav button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;
-                border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-weight: 500;
-                cursor: pointer; text-align: left; transition: background .15s, color .15s; }
-  .nav button:hover { background: rgba(255,255,255,.04); color: var(--text); }
-  .nav button.active { background: rgba(255,255,255,.07); color: #fff; }
-  .nav button.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
-                               border-radius: 0 3px 3px 0; background: var(--ok); }
+  .app { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; padding: 16px 8px; background: var(--side); }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 0 10px 18px; font-weight: 600; }
+  .brand svg { width: 24px; height: 24px; flex: none; }
+  .nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px;
+                border: 0; border-radius: var(--r); background: none; color: var(--muted); font: inherit; cursor: pointer; text-align: left; }
+  .nav button:hover { background: var(--panel); color: var(--text); }
+  .nav button.active { background: var(--hover); color: var(--text); font-weight: 600; }
   .nav button > span { flex: 1; }
-  .nav .i { width: 17px; height: 17px; }
-  .nav .count:empty { display: none; }
-  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: rgba(61,220,132,.15); color: var(--ok);
-           font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; font-style: normal; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2c323d; flex: none; transition: background .3s; }
-  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(61,220,132,.14); }
-  .dot.mid { background: var(--mid); box-shadow: 0 0 0 3px rgba(245,185,69,.14); }
-  .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
-  #side-join { padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.02);
-               display: flex; flex-direction: column; gap: 6px; }
-  #side-join:empty { display: none; }
-  #side-join .chip { font-size: 11px; padding: 0 8px; } #side-join .chip .i { display: none; }
-  .lbl { color: var(--dim); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
-  .hint { color: var(--dim); font-size: 11px; padding: 0 8px; line-height: 1.9; }
-  kbd { font: 10.5px var(--mono); padding: 1px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); }
+  .nav em { font-style: normal; font-size: 13px; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .dot { width: 8px; height: 8px; background: var(--edge); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.mid { background: var(--mid); } .dot.bad { background: var(--bad); }
 
-  .main { min-width: 0; }
-  .top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 28px;
-         background: rgba(10,12,16,.75); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-  .top h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
-  #page-sub { color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-height: 22px; white-space: nowrap; }
+  .top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; min-height: 64px;
+         padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .top-name { font-size: 18px; font-weight: 600; line-height: 1.3; }
+  .top-sub { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--muted); font-size: 13px; }
   .power { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
-  main { padding: 22px 28px 40px; }
-  .tab { display: flex; flex-direction: column; gap: 16px; animation: fade .25s ease; }
-  .tab[hidden] { display: none; }
-  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
-  .grid { display: grid; gap: 16px; }
-  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .g-ov { grid-template-columns: 2fr 1fr; }
-  .g-split { grid-template-columns: 1fr 2fr; }
-  .g-side { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
-  .g-cfg { grid-template-columns: 3fr 2fr; align-items: start; }
-  @media (max-width: 1100px) { .g-ov, .g-split, .g-side, .g-cfg { grid-template-columns: minmax(0, 1fr); } .g-side .plist { position: static; max-height: 460px; } }
+  #lost { padding: 9px 24px; background: #4a2620; color: #ffd9d1; }
+  main { padding: 20px 24px 32px; }
+  .tab { display: flex; flex-direction: column; gap: 12px; }
+  .grid { display: grid; gap: 12px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .g-ov { grid-template-columns: minmax(0, 1fr) 320px; }
+  .g-side { grid-template-columns: 320px minmax(0, 1fr); }
+  .g-cfg { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  @media (max-width: 1040px) { .g-ov, .g-side, .g-cfg { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 820px) {  /* icon-only sidebar */
-    .app { grid-template-columns: 60px 1fr; } .side { padding: 18px 8px; }
-    .brand div, .nav button > span, .side-foot { display: none; } .brand, .nav button { justify-content: center; padding-left: 0; padding-right: 0; }
-    .nav .dot, .nav .count { position: absolute; top: 5px; right: 8px; } .nav .count { transform: scale(.8); }
-    .top, main { padding-left: 16px; padding-right: 16px; }
+    .app { grid-template-columns: 52px minmax(0, 1fr); } .side { padding: 14px 6px; }
+    .brand b, .nav button > span { display: none; } .brand, .nav button { justify-content: center; padding-left: 0; padding-right: 0; }
+    .nav .dot, .nav em { position: absolute; top: 3px; right: 3px; } .nav em { font-size: 11px; line-height: 1; }
+    .top, main, #lost { padding-left: 14px; padding-right: 14px; }
   }
 
   /* building blocks */
-  .card { background: linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,.008)), var(--panel);
-          border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; min-width: 0;
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.03), 0 10px 30px -18px rgba(0,0,0,.7); }
-  .card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; min-height: 28px; }
-  .card-h h2, .term-bar h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .panel { background: var(--panel); border-radius: var(--r); padding: 14px 16px 16px; min-width: 0; }
+  .ph { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 8px; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .ph .n { color: var(--muted); font-weight: 400; margin-left: 5px; }
   .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-  .muted { color: var(--muted); font-size: 12.5px; }
-  .note { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
-          background: rgba(245,185,69,.07); border: 1px solid rgba(245,185,69,.18); color: #e9cf95; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .note { padding: 8px 12px; background: #37301f; color: #f0d9a6; font-size: 13px; border-radius: var(--r); }
   .note:empty { display: none; }
-  .note .i { margin-top: 2px; width: 14px; height: 14px; }
-  .empty { display: grid; place-items: center; text-align: center; gap: 10px; color: var(--dim); padding: 56px 20px; }
-  .empty .i { width: 32px; height: 32px; opacity: .55; }
-  .empty.sm { display: block; padding: 16px 8px; font-size: 12.5px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
+  .empty.big { padding: 48px 16px; text-align: center; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px;
-         border: 1px solid var(--line2); border-radius: 9px; background: rgba(255,255,255,.04); color: var(--text);
-         font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap; position: relative;
-         transition: background .15s, border-color .15s, opacity .15s, transform .05s; }
-  .btn:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
-  .btn:active { transform: translateY(1px); }
-  .btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
-  .btn.go { background: var(--ok); border-color: transparent; color: #05220e; }
-  .btn.go:hover { background: #5ee79c; }
-  .btn.bad { background: rgba(255,95,95,.1); border-color: rgba(255,95,95,.28); color: #ff8a8a; }
-  .btn.bad:hover { background: rgba(255,95,95,.18); }
-  .btn.warn { background: rgba(245,185,69,.09); border-color: rgba(245,185,69,.26); color: #ffcf73; }
-  .btn.warn:hover { background: rgba(245,185,69,.17); }
-  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
-  .btn.ghost:hover { background: rgba(255,255,255,.06); color: var(--text); }
-  .btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
-  .btn.xs { height: 24px; padding: 0 8px; font-size: 12px; border-radius: 7px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px; position: relative;
+         border: 1px solid var(--edge); border-radius: var(--r); background: transparent; color: var(--text);
+         font: inherit; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--hover); border-color: #67675f; }
+  .panel .btn:hover { background: #363632; }
+  .btn:active { background: var(--inset); }
+  .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .btn.go, .panel .btn.go { background: var(--ok); border-color: var(--ok); color: #10200a; font-weight: 600; }
+  .btn.go:hover, .panel .btn.go:hover { background: #90d670; border-color: #90d670; }
+  .btn.danger { background: #b8402f; border-color: #b8402f; color: #fff; font-weight: 600; }
+  .btn.danger:hover { background: #cd4d3a; border-color: #cd4d3a; }
+  .btn.red { color: var(--bad); }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 13px; }
+  .btn.quiet { border-color: transparent; color: var(--muted); }
+  .btn.quiet:hover { color: var(--text); }
   .btn.icon { width: 32px; padding: 0; } .btn.sm.icon { width: 28px; }
   .btn.busy { color: transparent !important; pointer-events: none; }
-  .btn.busy:disabled { opacity: .85; }
   .btn.busy::after, .spin { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
-                            border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .7s linear infinite; }
+                            border: 2px solid var(--edge); border-top-color: var(--text); animation: spin .7s linear infinite; }
   .spin { position: static; display: inline-block; vertical-align: -2px; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .link { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left;
+          text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+  .link:hover { text-decoration-color: currentColor; }
 
-  input, select { height: 32px; padding: 0 10px; background: var(--inset); color: var(--text); border: 1px solid var(--line2);
-                  border-radius: 8px; font: inherit; outline: none; min-width: 0; transition: border-color .15s, box-shadow .15s; }
-  input:focus, select:focus { border-color: rgba(110,168,255,.6); box-shadow: 0 0 0 3px rgba(110,168,255,.14); }
+  input, select { height: 32px; padding: 0 10px; background: var(--inset); color: var(--text); border: 1px solid var(--edge);
+                  border-radius: var(--r); font: inherit; min-width: 0; }
   input::placeholder { color: var(--dim); }
-  input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
-  select { appearance: none; padding-right: 28px; cursor: pointer;
-           background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238b94a4' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center; }
-  input.switch { appearance: none; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; position: relative;
-                 background: rgba(255,255,255,.1); cursor: pointer; flex: none; transition: background .2s; }
-  input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
-                        background: #c9cfd9; transition: transform .2s, background .2s; }
-  input.switch:checked { background: var(--ok); }
-  input.switch:checked::after { transform: translateX(14px); background: #fff; }
-  .search { position: relative; display: flex; align-items: center; }
-  .search .i { position: absolute; left: 10px; width: 14px; height: 14px; color: var(--dim); pointer-events: none; }
-  .search input { padding-left: 30px; width: 100%; }
-  .toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+  input:disabled, select:disabled { opacity: .5; }
+  input:focus-visible, select:focus-visible { outline-offset: -1px; }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--ok); flex: none; cursor: pointer; }
+  select { cursor: pointer; padding-right: 4px; }
+  .check { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
 
-  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px;
-          font-size: 11.5px; font-weight: 600; text-transform: capitalize; white-space: nowrap;
-          background: rgba(255,255,255,.06); color: var(--muted); }
-  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .pill.ok { background: rgba(61,220,132,.12); color: var(--ok); }
-  .pill.ok::before { animation: pulse 2s infinite; }
-  .pill.mid { background: rgba(245,185,69,.12); color: var(--mid); }
-  .pill.bad { background: rgba(255,95,95,.12); color: #ff8080; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
-  .tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-  .tag { font-size: 10px; font-weight: 700; font-style: normal; text-transform: uppercase; letter-spacing: .05em;
-         padding: 1px 6px; border-radius: 5px; background: rgba(255,255,255,.06); color: var(--muted); }
-  .tag.op { color: var(--mid); background: rgba(245,185,69,.1); }
-  .tag.wl { color: var(--blue); background: rgba(110,168,255,.1); }
-  .tag.ban { color: #ff8080; background: rgba(255,95,95,.1); }
-  .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; max-width: 100%;
-          border: 1px solid var(--line2); border-radius: 7px; background: rgba(255,255,255,.03); color: var(--text);
-          font: 12px var(--mono); cursor: pointer; transition: background .15s, border-color .15s; }
-  .chip:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.2); }
-  .chip .i { width: 13px; height: 13px; color: var(--muted); }
-  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .av { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; flex: none; position: relative;
-        font-weight: 700; font-size: 13px; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35);
-        background: linear-gradient(135deg, hsl(var(--h) 58% 50%), hsl(calc(var(--h) + 40) 55% 30%)); }
-  .av.sm { width: 24px; height: 24px; border-radius: 7px; font-size: 11px; }
-  .av.lg { width: 56px; height: 56px; border-radius: 15px; font-size: 24px; }
-  .av.on::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%;
-                  background: var(--ok); border: 2px solid var(--panel); }
+  .st { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .st::before { content: ""; width: 8px; height: 8px; background: var(--edge); }
+  .st.ok::before { background: var(--ok); } .st.mid::before { background: var(--mid); } .st.bad::before { background: var(--bad); }
+  .copy { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; max-width: 100%; border: 1px solid var(--edge);
+          border-radius: var(--r); background: transparent; color: var(--text); font: 13px var(--mono); cursor: pointer; }
+  .copy:hover { background: var(--hover); }
+  .copy .i { width: 14px; height: 14px; color: var(--muted); }
+  .copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list > * { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .list > *:first-child { border-top: 0; }
+  .list .t { flex: 1; min-width: 0; }
+  .list .t > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .list small { color: var(--muted); font-size: 13px; }
 
   /* overview */
-  .hero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; padding: 22px 24px; position: relative; overflow: hidden; }
-  .hero::after { content: ""; position: absolute; right: -90px; top: -110px; width: 300px; height: 300px; border-radius: 50%;
-                 background: radial-gradient(circle, rgba(61,220,132,.13), transparent 70%); pointer-events: none; }
-  .hero.off::after { display: none; }
-  .hero-l { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
-  .hero-name { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
-  .hero-name.dim { color: var(--muted); }
-  .hero-meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12.5px; }
-  .motd { color: var(--muted); font-size: 12.5px; font-style: italic; }
-  .faces { display: flex; align-items: center; padding-left: 6px; }
-  .faces .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--panel); }
-  .faces em { margin-left: 8px; color: var(--muted); font-size: 12px; font-style: normal; }
-  .gauges { display: flex; gap: 14px; flex-wrap: wrap; position: relative; z-index: 1; }
-  .gauge { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 84px; }
-  .ring { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
-  .ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,.07) 0);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
-  .ring b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .gauge > span { font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-  .gauge small { font-size: 11px; color: var(--dim); margin-top: -4px; min-height: 16px; }
-  .svc { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
-  .svc + .svc { border-top: 1px solid var(--line); }
-  .svc:first-child { padding-top: 0; }
-  .svc-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; flex: none;
-            background: rgba(255,255,255,.05); color: var(--muted); }
-  .svc-ic.on { background: rgba(61,220,132,.12); color: var(--ok); }
-  .svc-ic .i { width: 18px; height: 18px; }
-  .svc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .svc-t small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .chart { background: var(--inset); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px 10px; }
-  .chart-h { display: flex; justify-content: space-between; align-items: baseline; }
-  .chart-h b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .chart-h b small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 3px; }
-  .spark { display: block; width: 100%; height: 56px; margin: 6px 0 4px; }
-  .chart-f { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .alerts { display: flex; flex-direction: column; max-height: 360px; overflow: auto; }
-  .alert { display: flex; gap: 10px; padding: 8px 0; font-size: 12.5px; }
-  .alert + .alert { border-top: 1px dashed var(--line); }
-  .alert > i { width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; flex: none; background: var(--mid); box-shadow: 0 0 8px var(--mid); }
-  .alert.bad > i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
-  .alert small { color: var(--dim); font-size: 11px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--panel); border-radius: var(--r); }
+  .metric { padding: 14px 16px 10px; min-width: 0; border-left: 1px solid var(--line); }
+  .metric:first-child { border-left: 0; }
+  @media (max-width: 1040px) { .metrics { grid-template-columns: 1fr 1fr; } .metric:nth-child(odd) { border-left: 0; } .metric:nth-child(n+3) { border-top: 1px solid var(--line); } }
+  .metric b { display: block; font-size: 26px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .metric b.low { color: var(--mid); } .metric b.crit { color: var(--bad); } .metric b.none { color: var(--dim); font-weight: 400; }
+  .m-sub { color: var(--muted); font-size: 13px; min-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plot { position: relative; height: 72px; margin-top: 18px; border-top: 1px dashed var(--line); border-bottom: 1px solid var(--edge); }
+  .plot svg { display: block; width: 100%; height: 100%; }
+  .plot i { position: absolute; right: 0; bottom: 100%; font-style: normal; font-size: 12px; line-height: 17px; color: var(--dim); }
+  .plot u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); display: none; pointer-events: none; }
+  .m-foot { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .m-foot.read { color: var(--text); }
+  .alerts { max-height: 300px; overflow: auto; }
+  .alert { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .alert:first-child { border-top: 0; padding-top: 0; }
+  .alert small { display: block; color: var(--dim); font-size: 12px; }
+  .alert.warn::before, .alert.error::before { content: "Warning. "; color: var(--mid); font-weight: 600; float: left; margin-right: 4px; }
+  .alert.error::before { content: "Error."; color: var(--bad); }
 
   /* console */
-  .term { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-  .term-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); min-height: 50px; }
-  .term-bar > .i { color: var(--muted); }
-  .term-bar .search input { height: 28px; width: 180px; font-size: 12.5px; }
-  .live { width: 7px; height: 7px; border-radius: 50%; background: #2c323d; }
-  .live.ok { background: var(--ok); animation: blink 1.6s ease-in-out infinite; }
-  @keyframes blink { 50% { opacity: .35; } }
-  pre.log { margin: 0; padding: 12px 16px; height: 46vh; min-height: 220px; overflow: auto; background: var(--inset);
-            white-space: pre-wrap; word-break: break-word; font: 12px/1.6 var(--mono); color: #c9d1dd; }
-  pre.log.short { height: 34vh; }
-  pre.log .ts { color: var(--dim); }
-  pre.log .error { color: #ff8585; } pre.log .warn { color: #ffd27a; } pre.log .debug { color: #6b7485; }
-  .term-in { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-top: 1px solid var(--line); background: var(--inset); }
-  .term-in b { color: var(--ok); font: 700 15px var(--mono); }
-  .term-in input { flex: 1; height: 30px; border: 0; background: transparent; padding: 0; font: 12.5px var(--mono); box-shadow: none !important; }
+  .term { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .term .ph { margin: 0; padding: 8px 10px 8px 16px; flex-wrap: wrap; }
+  .term .ph input[type=text] { height: 28px; width: 170px; font-size: 13px; }
+  pre.log, #cmd-out { margin: 0; padding: 12px 16px; background: var(--inset); white-space: pre-wrap; word-break: break-word; font: 12.5px/1.6 var(--mono); color: #cfccc3; }
+  pre.log { height: calc(100vh - 170px); min-height: 260px; overflow: auto; }
+  #tab-overview .g-ov { align-items: stretch; }
+  #overview-server-log { flex: 1 1 calc(100vh - 384px); height: 0; }
+  .names { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  #server-log { height: calc(100vh - 392px); }
+  pre.log .ts, pre.log .debug { color: var(--dim); }
+  pre.log .error { color: var(--bad); } pre.log .warn { color: var(--mid); }
+  #cmd-out { border-top: 1px solid var(--line); max-height: 130px; overflow: auto; color: var(--text); }
+  .term-in { display: flex; align-items: center; gap: 8px; padding: 8px; }
+  .term-in input { flex: 1; font: 13px var(--mono); }
+  .cmds { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px 8px; }
 
   /* server tab */
-  .srv-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px;
-             background: var(--inset); transition: border-color .15s; }
-  .srv-row + .srv-row { margin-top: 8px; }
-  .srv-row:hover { border-color: var(--line2); }
-  .srv-row.running { border-color: rgba(61,220,132,.35); background: linear-gradient(90deg, rgba(61,220,132,.09), transparent 70%), var(--inset); }
-  .srv-row > svg { width: 22px; height: 22px; flex: none; }
-  .srv-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .srv-t b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .srv-t small { color: var(--dim); font-size: 11.5px; }
-  .srv-row select { max-width: 120px; height: 28px; font-size: 12px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .stat { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0;
-          display: flex; flex-direction: column; gap: 2px; }
-  .stat > span { color: var(--dim); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
-  .stat b { font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stat b small { color: var(--muted); font-weight: 400; }
-  .sub-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; }
-  .prow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; }
-  .prow:hover { background: rgba(255,255,255,.03); }
-  .prow .pname { flex: 1; font-weight: 550; }
-  .qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .qa-grid .btn { justify-content: flex-start; height: 38px; }
-  .qa-grid .btn .i { color: var(--muted); }
-  .qa-grid .btn.bad .i { color: inherit; }
-  .qa-grid .wide { grid-column: 1 / -1; }
-  .blist { display: flex; flex-direction: column; gap: 2px; max-height: 230px; overflow: auto; margin-top: 8px; }
-  .brow { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; }
-  .brow:hover { background: rgba(255,255,255,.03); }
-  .brow .i { color: var(--dim); width: 14px; height: 14px; }
-  .brow span { flex: 1; min-width: 0; font: 11.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .brow small { color: var(--dim); font-size: 11.5px; }
+  .srv-row select { max-width: 100px; height: 28px; font-size: 13px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px 16px; margin: 0; }
+  .facts dt { color: var(--muted); font-size: 13px; }
+  .facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .facts .wide { grid-column: span 2; }
+  #backup-list { max-height: 210px; overflow: auto; margin-top: 6px; }
+  #backup-list > * { min-height: 32px; }
 
   /* players */
-  .plist { position: sticky; top: 86px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 112px); }
-  .plist .card-h { margin-bottom: 0; }
-  .seg { display: flex; gap: 2px; padding: 3px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; }
-  .seg button { flex: 1; height: 26px; border: 0; border-radius: 7px; background: none; color: var(--muted);
-                font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; transition: background .15s, color .15s; }
+  .plist { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 104px); }
+  .plist .ph { margin: 0; }
+  @media (max-width: 1040px) { .plist { position: static; max-height: 420px; } }
+  .seg { display: flex; border-bottom: 1px solid var(--line); }
+  .seg button { height: 30px; padding: 0 8px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button:first-child { padding-left: 0; }
   .seg button:hover { color: var(--text); }
-  .seg button.active-f { background: rgba(255,255,255,.09); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-  .prows { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; padding: 0 8px; }
-  .pcard { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px;
+  .seg button[aria-pressed=true] { color: var(--text); border-color: var(--text); }
+  .prows { flex: 1; overflow: auto; margin: 0 -8px; }
+  .pcard { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 8px; border: 0; border-radius: var(--r);
            background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .pcard:hover { background: rgba(255,255,255,.04); }
-  .pcard.sel { background: rgba(110,168,255,.1); box-shadow: inset 0 0 0 1px rgba(110,168,255,.28); }
-  .pcard .pn { flex: 1; min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pd-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
-  .pd-h h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-  .mcpanel { background: var(--inset); border: 1px solid var(--line); border-radius: 12px; padding: 14px; width: max-content; max-width: 100%; }
-  .he-inv { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  .pd-inv-col { display: flex; flex-direction: column; gap: 8px; }
-  .pd-inv-col .lbl:not(:first-child) { margin-top: 8px; }
-  .xp-level { text-align: center; font-weight: 700; color: #b5f07a; text-shadow: 0 0 12px rgba(150,240,90,.35); margin-bottom: 5px; }
-  .xp-track { height: 8px; background: rgba(255,255,255,.07); border-radius: 5px; overflow: hidden; margin-bottom: 14px; }
-  .xp-prog { height: 100%; background: linear-gradient(90deg, #6fd84a, #c6f36c); border-radius: 5px; }
-  .he-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-  .he-icons { flex: 1; display: flex; justify-content: center; }
-  .he-btn { height: 34px; min-width: 104px; padding: 0 12px; border: 1px solid; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s; }
-  .he-btn.kill { background: rgba(255,120,90,.09); border-color: rgba(255,120,90,.28); color: #ff9c82; }
-  .he-btn.kill:hover { background: rgba(255,120,90,.17); }
-  .he-btn.heal { background: rgba(61,220,132,.09); border-color: rgba(61,220,132,.28); color: #6be9a5; }
-  .he-btn.heal:hover { background: rgba(61,220,132,.17); }
-  .he-btn:disabled { opacity: .35; cursor: not-allowed; }
-  .vitals { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .vrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-  .vrow .lbl { min-width: 84px; }
-  .vrow input { width: 72px; height: 30px; }
-  .vrow select { height: 30px; }
-  .pips { display: inline-flex; }
-  .pip { display: inline-block; width: 22px; height: 22px; image-rendering: pixelated;
-         background-repeat: no-repeat; background-position: center; background-size: contain; }
-  .inv { display: flex; gap: 16px; align-items: stretch; }
-  .inv-col { display: flex; flex-direction: column; gap: 3px; }
+  .pcard:hover { background: var(--hover); }
+  .pcard.sel { background: #3b3b36; }
+  .pcard:focus-visible { outline-offset: -2px; }
+  .pcard .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard small { color: var(--muted); font-size: 12px; } .pcard small.bad { color: var(--bad); }
+  .pd-h { display: flex; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pd-h h2 { font-size: 22px; line-height: 1.25; }
+  .pd-h .top-sub { margin-top: 2px; }
+  .pd-body { display: flex; gap: 24px 40px; align-items: flex-start; flex-wrap: wrap; }
+  .vitals { display: grid; grid-template-columns: 78px auto; gap: 10px 14px; align-items: center; }
+  .vitals > span:nth-child(odd) { color: var(--muted); font-size: 13px; }
+  .vitals .v { display: flex; align-items: center; gap: 8px; min-height: 32px; flex-wrap: wrap; }
+  .vitals input { width: 66px; }
+  .pips { display: inline-flex; margin-right: 6px; }
+  .pip { width: 18px; height: 18px; image-rendering: pixelated; background: center / contain no-repeat; }
+  .xp { position: relative; width: 182px; height: 10px; image-rendering: pixelated; background: url(/static/mc/xp_bg.png) 0 0 / 182px 10px no-repeat; }
+  .xp i { position: absolute; inset: 0 auto 0 0; image-rendering: pixelated; background: url(/static/mc/xp_fg.png) 0 0 / 182px 10px no-repeat; }
+  /* the inventory is drawn like the game's own container screen, which its item art is made for */
+  .mc { width: max-content; max-width: 100%; overflow-x: auto; padding: 10px; background: #c6c6c6; color: #3f3f3f;
+        border: 2px solid; border-color: #fff #555 #555 #fff; outline: 2px solid #000; margin: 2px; }
+  .mc h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+  .mc + .mc { margin-top: 14px; }
+  .inv { display: flex; gap: 12px; }
+  .inv-col, .inv-main { display: flex; flex-direction: column; }
   .inv-off { justify-content: flex-end; }   /* offhand sits at the bottom, level with boots */
-  .inv-main { display: flex; flex-direction: column; gap: 3px; }
-  .inv-row { display: flex; gap: 3px; }
-  .inv-gap { height: 11px; }
-  .slot { position: relative; width: 42px; height: 42px; background: #07090c; border: 1px solid rgba(255,255,255,.07); border-radius: 5px;
-          display: flex; align-items: center; justify-content: center; transition: border-color .12s, background .12s; }
-  .slot[data-name]:hover { border-color: rgba(255,255,255,.28); background: #121620; }
-  .slot img { width: 36px; height: 36px; image-rendering: pixelated; }
-  .slot .cnt { position: absolute; right: 2px; bottom: 0; font: 11px/1 var(--mono); color: #fff; text-shadow: 1px 1px #000; z-index: 2; }
-  .slot .noimg { font-size: 7px; line-height: 1.1; color: var(--muted); text-align: center; padding: 1px; word-break: break-word; }
-  .slot .glint { position: absolute; width: 36px; height: 36px; pointer-events: none; mix-blend-mode: screen;
+  .inv-row { display: flex; }
+  .inv-gap { height: 8px; }
+  .slot { position: relative; width: 40px; height: 40px; flex: none; background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737;
+          display: flex; align-items: center; justify-content: center; }
+  .slot[data-name]:hover { background: #c5c5c5; }
+  .slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .slot .cnt { position: absolute; right: 1px; bottom: 0; font: 700 13px/1 var(--mono); color: #fff; text-shadow: 1.5px 1.5px #3f3f3f; z-index: 2; }
+  .slot .noimg { font-size: 8px; line-height: 1.05; color: #1c1c1c; text-align: center; overflow: hidden; max-height: 100%; word-break: break-word; }
+  .slot .glint { position: absolute; width: 32px; height: 32px; pointer-events: none; mix-blend-mode: screen;
                  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
                  -webkit-mask-position: center; mask-position: center;
                  background: linear-gradient(115deg, transparent 38%, rgba(170,90,255,.55) 47%, rgba(225,170,255,.85) 50%,
                              rgba(170,90,255,.55) 53%, transparent 62%);
                  background-size: 300% 300%; animation: glint 2.8s linear infinite; }
   @keyframes glint { 0% { background-position: 100% 0; } 100% { background-position: 0 100%; } }
-  #mctip { position: fixed; z-index: 2000; pointer-events: none; display: none; max-width: 340px;
-           background: rgba(16, 0, 16, .95); border: 2px solid #2b0a52;
-           box-shadow: inset 0 0 0 1px #52259a, 0 3px 10px #000a; border-radius: 2px;
-           padding: 5px 8px; font-size: 13px; line-height: 1.42; }
+  #mctip { position: fixed; z-index: 2000; pointer-events: none; display: none; max-width: 340px; padding: 5px 8px; font-size: 13px; line-height: 1.42;
+           background: rgba(16, 0, 16, .95); border: 2px solid #2b0a52; box-shadow: inset 0 0 0 1px #52259a; border-radius: 2px; }
   #mctip .mctt-name { color: #fff; font-weight: 600; }
-  #mctip .mctt-name .mctt-x { color: #8a93a3; font-weight: 400; }
-  #mctip .mctt-ench { color: #adadad; }
-  #mctip .mctt-id { color: #5a6270; font-size: 11px; margin-top: 3px; }
+  #mctip .mctt-name .mctt-x, #mctip .mctt-ench { color: #adadad; font-weight: 400; }
+  #mctip .mctt-id { color: #8b8b8b; font-size: 12px; margin-top: 3px; }
 
   /* forms / config */
-  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-  .fields + .fields { margin-top: 12px; }
-  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .field > span { color: var(--muted); font-size: 12px; font-weight: 500; }
-  .field.sw { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; height: 38px; padding: 0 12px;
-              border: 1px solid var(--line); border-radius: 9px; background: var(--inset); cursor: pointer; }
-  .field.sw > span { color: var(--text); font-size: 12.5px; }
-  .kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .kv > div > span { color: var(--muted); }
-  .addr-big { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border: 1px dashed var(--line2);
-              border-radius: 11px; background: var(--inset); }
-  .addr-big div { flex: 1; min-width: 0; }
-  .addr-big b { display: block; font: 600 15px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mods { max-height: 380px; overflow: auto; margin-top: 10px; }
-  .mods div { padding: 5px 8px; border-radius: 6px; font: 12px var(--mono); color: #c9d1dd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mods div:nth-child(odd) { background: rgba(255,255,255,.022); }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; }
+  .fields.two { grid-template-columns: 1fr 1fr; }
+  .fields + .fields { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field > span { color: var(--muted); font-size: 13px; }
+  .field.sw { flex-direction: row; align-items: center; gap: 9px; min-height: 28px; cursor: pointer; }
+  .field.sw > span { color: var(--text); font-size: 14px; }
+  .field.changed > span::after { content: " (edited)"; color: var(--mid); }
+  .full { grid-column: 1 / -1; }
+  .kv { margin-top: 12px; }
+  .kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .kv span { color: var(--muted); }
+  .mods { max-height: 420px; overflow: auto; margin-top: 10px; font: 12.5px/1.9 var(--mono); }
+  .mods div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plist input, #cfg-mod-filter { width: 100%; }
 
   /* toasts + dialog */
   #toasts { position: fixed; right: 20px; bottom: 20px; z-index: 3000; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
-  .toast { display: flex; align-items: center; gap: 10px; max-width: 440px; padding: 10px 14px; border-radius: 11px; font-size: 13px;
-           background: rgba(26,30,38,.94); backdrop-filter: blur(12px); border: 1px solid var(--line2);
-           box-shadow: 0 14px 34px -10px rgba(0,0,0,.7); animation: tin .25s cubic-bezier(.2,.9,.3,1.2); transition: opacity .3s, transform .3s; }
-  .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  .toast.err::before { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
-  .toast.out { opacity: 0; transform: translateX(14px); }
-  @keyframes tin { from { opacity: 0; transform: translateY(8px) scale(.97); } }
-  dialog { width: min(420px, 92vw); padding: 22px; border: 1px solid var(--line2); border-radius: 16px;
-           background: var(--panel2); color: var(--text); box-shadow: 0 30px 80px -20px rgba(0,0,0,.85); }
-  dialog::backdrop { background: rgba(4,5,8,.6); backdrop-filter: blur(3px); }
-  dialog[open] { animation: pop .18s ease-out; }
-  @keyframes pop { from { opacity: 0; transform: scale(.96); } }
-  dialog h3 { margin: 0 0 6px; font-size: 16px; }
-  dialog p { margin: 0 0 22px; color: var(--muted); }
-  dialog form { display: flex; justify-content: flex-end; gap: 8px; margin: 0; }
+  .toast { max-width: 440px; padding: 10px 14px; border-radius: var(--r); background: var(--text); color: #1b1b19; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+  .toast.err { background: #b8402f; color: #fff; }
+  dialog { width: min(440px, 92vw); padding: 20px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--panel); color: var(--text); box-shadow: 0 12px 48px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  dialog p { margin: 0 0 20px; color: var(--muted); }
+  dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-    .slot .glint { background-position: 50% 50%; }
+    .slot .glint { animation: none; background-position: 50% 50%; }
   }
 </style>
 </head>
@@ -390,68 +272,49 @@
   <symbol id="i-bot" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4H8M2 14h1M21 14h1M9 13v2M15 13v2"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
-  <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></symbol>
-  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
-  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
 </svg>
 
 <div class="app">
   <aside class="side">
-    <div class="brand"><svg><use href="#i-cube"/></svg><div><b>Minecraft</b><small>Server Dashboard</small></div></div>
+    <div class="brand"><svg aria-hidden="true"><use href="#i-cube"/></svg><b>Dashboard</b></div>
     <nav class="nav">
-      <button data-tab="overview" title="Overview"><svg class="i"><use href="#i-grid"/></svg><span>Overview</span></button>
-      <button data-tab="server" title="Server"><svg class="i"><use href="#i-server"/></svg><span>Server</span><i class="dot" id="nd-server"></i></button>
-      <button data-tab="players" title="Players"><svg class="i"><use href="#i-users"/></svg><span>Players</span><em class="count" id="nd-players"></em></button>
-      <button data-tab="bot" title="Discord Bot"><svg class="i"><use href="#i-bot"/></svg><span>Discord Bot</span><i class="dot" id="nd-bot"></i></button>
-      <button data-tab="playit" title="Tunnel"><svg class="i"><use href="#i-globe"/></svg><span>Tunnel</span><i class="dot" id="nd-playit"></i></button>
-      <button data-tab="config" title="Config"><svg class="i"><use href="#i-sliders"/></svg><span>Config</span></button>
+      <button data-tab="overview" title="Overview (1)"><svg class="i"><use href="#i-grid"/></svg><span>Overview</span></button>
+      <button data-tab="server" title="Server (2)"><svg class="i"><use href="#i-server"/></svg><span>Server</span><i class="dot" id="nd-server"></i></button>
+      <button data-tab="players" title="Players (3)"><svg class="i"><use href="#i-users"/></svg><span>Players</span><em id="nd-players"></em></button>
+      <button data-tab="bot" title="Discord bot (4)"><svg class="i"><use href="#i-bot"/></svg><span>Discord bot</span><i class="dot" id="nd-bot"></i></button>
+      <button data-tab="playit" title="Tunnel (5)"><svg class="i"><use href="#i-globe"/></svg><span>Tunnel</span><i class="dot" id="nd-playit"></i></button>
+      <button data-tab="config" title="Config (6)"><svg class="i"><use href="#i-sliders"/></svg><span>Config</span></button>
     </nav>
-    <div class="side-foot">
-      <div id="side-join"></div>
-      <div class="hint"><kbd>1</kbd>–<kbd>6</kbd> switch tabs<br><kbd>/</kbd> console command</div>
-    </div>
   </aside>
 
-  <div class="main">
+  <div class="main" style="min-width:0">
     <header class="top">
-      <div><h1 id="page-title">Overview</h1><div id="page-sub"></div></div>
+      <h1 class="vh" id="page-title">Overview</h1>
+      <div id="top-server"></div>
+      <div id="top-join"></div>
       <div class="power">
-        <button class="btn go" id="start-all"><svg class="i"><use href="#i-play"/></svg>Start all</button>
-        <button class="btn warn" id="stop-mc" title="Stop the Minecraft server and playit tunnel; the Discord bot keeps running"><svg class="i"><use href="#i-stop"/></svg>Server + tunnel</button>
-        <button class="btn bad" id="stop-all"><svg class="i"><use href="#i-power"/></svg>Stop all</button>
+        <button class="btn go" id="start-last" hidden></button>
+        <button class="btn" id="start-all" title="Start the server, the Discord bot and the tunnel" hidden>Start everything</button>
+        <button class="btn" id="stop-btn" hidden>Stop server</button>
+        <button class="btn" id="stop-all" title="Stop the server, the Discord bot and the tunnel" hidden>Stop everything</button>
       </div>
     </header>
+    <div id="lost" role="alert" hidden>The dashboard's background process isn't answering. What you see may be out of date. Retrying…</div>
 
     <main>
       <section id="tab-overview" class="tab">
+        <div class="metrics" id="metrics"></div>
         <div class="grid g-ov">
-          <div class="card hero off" id="ov-hero"></div>
-          <div class="card"><div class="card-h"><h2>Services</h2></div><div id="ov-services"></div></div>
-        </div>
-        <div class="card">
-          <div class="card-h"><h2>History</h2><span class="muted">last ~40 min · 10s samples</span></div>
-          <div id="history" class="charts"></div>
-        </div>
-        <div class="grid g-split">
-          <div class="card"><div class="card-h"><svg class="i" style="color:var(--muted)"><use href="#i-bell"/></svg><h2>Alerts</h2></div><div id="alerts" class="alerts"></div></div>
-          <div class="card term">
-            <div class="term-bar"><svg class="i"><use href="#i-term"/></svg><h2>Console</h2><i class="live" id="ov-live"></i>
-              <div class="end"><button class="btn sm ghost" data-goto="server">Open full console</button></div></div>
-            <pre class="log short" id="overview-server-log">No server running.</pre>
+          <div class="panel term">
+            <div class="ph"><h2>Console</h2><div class="end"><button class="btn sm quiet" data-goto="server">Open full console</button></div></div>
+            <pre class="log" id="overview-server-log"></pre>
+          </div>
+          <div class="col">
+            <div class="panel"><div class="ph"><h2>Online<span class="n" id="ov-online-n"></span></h2></div><div id="ov-online"></div></div>
+            <div class="panel"><div class="ph"><h2>Services</h2></div><div class="list" id="ov-services"></div></div>
+            <div class="panel"><div class="ph"><h2>Alerts</h2></div><div id="alerts" class="alerts"></div></div>
           </div>
         </div>
       </section>
@@ -459,41 +322,34 @@
       <section id="tab-server" class="tab" hidden>
         <div class="grid g-side">
           <div class="col">
-            <div class="card"><div class="card-h"><h2>Servers</h2><button class="btn sm ghost icon end" data-goto="config" title="Change servers folder"><svg class="i"><use href="#i-folder"/></svg></button></div><div id="server-list"></div></div>
-            <div class="card">
-              <div class="card-h"><h2>Quick actions</h2></div>
-              <div class="qa-grid" id="quick-actions">
-                <button class="btn qa" data-cmd="save-all"><svg class="i"><use href="#i-save"/></svg>Save all</button>
-                <button class="btn qa" data-cmd="weather clear"><svg class="i"><use href="#i-cloud"/></svg>Clear weather</button>
-                <button class="btn qa" data-cmd="time set day"><svg class="i"><use href="#i-sun"/></svg>Set day</button>
-                <button class="btn qa" data-cmd="time set night"><svg class="i"><use href="#i-moon"/></svg>Set night</button>
-                <button class="btn qa bad wide" id="stop-countdown"><svg class="i"><use href="#i-timer"/></svg>Stop with 30s warning</button>
-              </div>
-            </div>
-            <div class="card">
-              <div class="card-h"><h2>Backups</h2><button class="btn sm end" id="backup-now"><svg class="i"><use href="#i-archive"/></svg>Backup now</button></div>
+            <div class="panel"><div class="ph"><h2>Servers</h2><button class="btn sm quiet end" data-goto="config">Change folder</button></div><div class="list" id="server-list"></div></div>
+            <div class="panel" id="players-admin-box" hidden><div class="ph"><h2>Online<span class="n" id="players-admin-n"></span></h2></div><div class="list" id="players-admin"></div></div>
+            <div class="panel">
+              <div class="ph"><h2>World backups</h2><button class="btn sm end" id="backup-now">Back up now</button></div>
               <div id="backup-status" class="muted"></div>
-              <div id="backup-list" class="blist"></div>
+              <div id="backup-list" class="list"></div>
             </div>
           </div>
           <div class="col">
-            <div class="card">
-              <div class="card-h"><h2>Status</h2><span id="status-pill"></span>
-                <button class="btn sm bad end" id="stop-btn" hidden><svg class="i"><use href="#i-stop"/></svg>Stop</button></div>
-              <div id="status-panel"></div>
-              <div id="players-admin"></div>
-            </div>
-            <div class="card term">
-              <div class="term-bar"><svg class="i"><use href="#i-term"/></svg><h2>Console</h2><i class="live" id="srv-live"></i>
+            <div class="panel" id="status-panel"></div>
+            <div class="panel term">
+              <div class="ph"><h2>Console</h2>
                 <div class="end">
-                  <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="log-filter" placeholder="Filter lines"></label>
-                  <label class="toggle"><input type="checkbox" class="switch" id="log-pause">Pause</label>
-                  <button class="btn sm icon ghost" id="log-download" title="Download latest.log"><svg class="i"><use href="#i-download"/></svg></button>
+                  <input type="text" id="log-filter" placeholder="Filter lines" aria-label="Filter console lines">
+                  <label class="check"><input type="checkbox" id="log-pause">Pause</label>
+                  <button class="btn sm quiet" id="log-download">Download log</button>
                 </div>
               </div>
-              <pre class="log" id="server-log">No server running.</pre>
-              <div class="term-in"><b>›</b><input id="cmd" placeholder="Console command (e.g. say hello)" autocomplete="off" disabled>
-                <button class="btn sm" id="cmd-send" disabled>Send</button></div>
+              <pre class="log" id="server-log"></pre>
+              <pre id="cmd-out" hidden></pre>
+              <div class="term-in"><input id="cmd" aria-label="Console command" autocomplete="off" spellcheck="false" disabled>
+                <button class="btn" id="cmd-send" disabled>Send</button></div>
+              <div class="cmds" id="quick-actions">
+                <button class="btn sm qa" data-cmd="save-all" title="save-all">Save world</button>
+                <button class="btn sm qa" data-cmd="weather clear" title="weather clear">Clear weather</button>
+                <button class="btn sm qa" data-cmd="time set day" title="time set day">Set day</button>
+                <button class="btn sm qa" data-cmd="time set night" title="time set night">Set night</button>
+              </div>
             </div>
           </div>
         </div>
@@ -501,97 +357,93 @@
 
       <section id="tab-players" class="tab" hidden>
         <div class="grid g-side">
-          <div class="card plist">
-            <div class="card-h"><h2>Players</h2><em class="count" id="players-count"></em></div>
-            <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="player-search" placeholder="Search players"></label>
+          <div class="panel plist">
+            <div class="ph"><h2>Players<span class="n" id="players-count"></span></h2></div>
+            <input id="player-search" placeholder="Search by name" aria-label="Search players">
             <div class="seg" id="player-filters">
-              <button class="pf active-f" data-f="all">All</button>
-              <button class="pf" data-f="online">Online</button>
-              <button class="pf" data-f="whitelisted">Allowed</button>
-              <button class="pf" data-f="opped">OPs</button>
-              <button class="pf" data-f="banned">Banned</button>
+              <button class="pf" data-f="all" aria-pressed="true">All</button>
+              <button class="pf" data-f="online" aria-pressed="false">Online</button>
+              <button class="pf" data-f="whitelisted" aria-pressed="false">Whitelist</button>
+              <button class="pf" data-f="opped" aria-pressed="false">Ops</button>
+              <button class="pf" data-f="banned" aria-pressed="false">Banned</button>
             </div>
-            <div id="players-note" class="note"></div>
             <div id="players-grid" class="prows"></div>
+            <div id="players-note" class="muted"></div>
             <div id="banned-ips" class="muted"></div>
           </div>
-          <div class="card" id="player-detail"><div class="empty"><svg class="i"><use href="#i-users"/></svg>Select a player to see their stats and inventory.</div></div>
+          <div class="panel" id="player-detail"><div class="empty big">Pick a player to see their health, position and inventory.</div></div>
         </div>
       </section>
 
       <section id="tab-bot" class="tab" hidden>
         <div class="grid g-side">
-          <div class="card">
-            <div class="card-h"><h2>Discord bot</h2><span id="bot-badge" class="pill">stopped</span></div>
-            <form class="fields" id="bot-form" style="grid-template-columns:1fr 1fr">
-              <label class="field" style="grid-column:1/-1"><span>Channel ID</span><input name="CHANNEL_ID"></label>
-              <label class="field" style="grid-column:1/-1"><span>Guild ID</span><input name="GUILD_ID"></label>
-              <label class="field"><span>MC host</span><input name="MC_HOST"></label>
-              <label class="field"><span>MC port</span><input name="MC_PORT"></label>
-              <label class="field"><span>Poll interval (s)</span><input name="POLL_INTERVAL"></label>
-              <div class="field"><span>Token</span><span id="token-state" class="muted" style="line-height:32px">—</span></div>
+          <div class="panel">
+            <div class="ph"><h2>Discord bot</h2><span id="bot-badge" class="muted"></span>
+              <div class="end"><button class="btn sm go" id="bot-start" hidden>Start</button><button class="btn sm" id="bot-stop" hidden>Stop</button></div></div>
+            <form class="fields two" id="bot-form">
+              <label class="field full"><span>Channel ID</span><input name="CHANNEL_ID" inputmode="numeric"></label>
+              <label class="field full"><span>Guild ID</span><input name="GUILD_ID" inputmode="numeric"></label>
+              <label class="field"><span>Minecraft host</span><input name="MC_HOST"></label>
+              <label class="field"><span>Port</span><input name="MC_PORT" inputmode="numeric"></label>
+              <label class="field full"><span>Check the server every (seconds)</span><input name="POLL_INTERVAL" inputmode="numeric"></label>
             </form>
-            <div class="actions">
-              <button class="btn" id="bot-save"><svg class="i"><use href="#i-save"/></svg>Save</button>
-              <button class="btn go" id="bot-start"><svg class="i"><use href="#i-play"/></svg>Start</button>
-              <button class="btn bad" id="bot-stop"><svg class="i"><use href="#i-stop"/></svg>Stop</button>
-            </div>
+            <p class="muted" style="margin:12px 0 0">When started from here, the bot uses the current server's own port instead of the one above.</p>
+            <p class="muted" id="token-state" style="margin:6px 0 0"></p>
+            <div class="actions"><button class="btn" id="bot-save" disabled>Save settings</button></div>
           </div>
-          <div class="card term">
-            <div class="term-bar"><svg class="i"><use href="#i-term"/></svg><h2>Bot output</h2><i class="live" id="bot-live"></i></div>
-            <pre class="log" id="bot-log">Bot not running.</pre>
+          <div class="panel term">
+            <div class="ph"><h2>Bot output</h2></div>
+            <pre class="log" id="bot-log"></pre>
           </div>
         </div>
       </section>
 
       <section id="tab-playit" class="tab" hidden>
         <div class="grid g-side">
-          <div class="card">
-            <div class="card-h"><h2>Playit.gg tunnel</h2><span id="playit-badge" class="pill">unknown</span></div>
+          <div class="panel">
+            <div class="ph"><h2>playit.gg tunnel</h2><span id="playit-badge" class="muted"></span>
+              <div class="end"><button class="btn sm go" id="playit-start" hidden>Start</button><button class="btn sm" id="playit-stop" hidden>Stop</button></div></div>
             <div id="playit-address"></div>
             <div id="playit-status" class="kv"></div>
-            <div class="actions">
-              <button class="btn go" id="playit-start"><svg class="i"><use href="#i-play"/></svg>Start tunnel</button>
-              <button class="btn bad" id="playit-stop"><svg class="i"><use href="#i-stop"/></svg>Stop tunnel</button>
-            </div>
-            <p class="muted" style="margin:16px 0 0">The tunnel follows the server — it comes up when a server starts and goes down when it stops.</p>
+            <p class="muted" style="margin:12px 0 0">Starts and stops with the server. You only need these buttons to override that.</p>
           </div>
-          <div class="card term">
-            <div class="term-bar"><svg class="i"><use href="#i-term"/></svg><h2>Tunnel log</h2><i class="live" id="playit-live"></i></div>
-            <pre class="log" id="playit-log">Loading…</pre>
+          <div class="panel term">
+            <div class="ph"><h2>Tunnel log</h2></div>
+            <pre class="log" id="playit-log"></pre>
           </div>
         </div>
       </section>
 
       <section id="tab-config" class="tab" hidden>
-        <div class="card">
-          <div class="card-h"><h2>Servers folder</h2><span class="muted">each subfolder with a server.properties + start .bat is a server</span></div>
+        <div class="panel">
+          <div class="ph"><h2>Servers folder</h2></div>
           <div class="row">
-            <label class="search" style="flex:1"><svg class="i"><use href="#i-folder"/></svg><input id="cfg-root" placeholder="C:\path\to\Minecraft Servers"></label>
+            <input id="cfg-root" aria-label="Servers folder" placeholder="C:\path\to\Minecraft Servers" style="flex:1 1 260px">
             <button class="btn" id="cfg-root-browse">Browse…</button>
-            <button class="btn go" id="cfg-root-save">Save</button>
+            <button class="btn" id="cfg-root-save">Use this folder</button>
           </div>
-          <div class="row" style="margin-top:14px">
-            <span class="lbl">Editing</span><select id="cfg-server" style="min-width:200px"></select>
-          </div>
-          <div id="cfg-running" class="note" style="margin-top:12px"></div>
+          <div class="muted" style="margin-top:8px">Every subfolder with a server.properties file and a start .bat shows up as a server.</div>
         </div>
+        <div class="row" style="margin-top:12px">
+          <label class="row"><span>Settings for</span><select id="cfg-server" style="min-width:200px"></select></label>
+        </div>
+        <div id="cfg-running" class="note"></div>
         <div class="grid g-cfg">
-          <div class="card">
-            <div class="card-h"><h2>server.properties</h2><button class="btn sm end" id="cfg-props-save"><svg class="i"><use href="#i-save"/></svg>Save properties</button></div>
+          <div class="panel">
+            <div class="ph"><h2>server.properties</h2><button class="btn sm end" id="cfg-props-save" disabled>Save changes</button></div>
             <form id="cfg-props"></form>
           </div>
           <div class="col">
-            <div class="card">
-              <div class="card-h"><h2>Memory (JVM)</h2><button class="btn sm end" id="cfg-mem-save"><svg class="i"><use href="#i-save"/></svg>Save</button></div>
-              <form class="fields" id="cfg-mem" style="grid-template-columns:1fr 1fr">
-                <label class="field"><span>Max (-Xmx)</span><input name="xmx" placeholder="e.g. 8G"></label>
-                <label class="field"><span>Min (-Xms)</span><input name="xms" placeholder="e.g. 4G"></label>
+            <div class="panel">
+              <div class="ph"><h2>Memory</h2><button class="btn sm end" id="cfg-mem-save" disabled>Save changes</button></div>
+              <form class="fields two" id="cfg-mem">
+                <label class="field"><span>Maximum (-Xmx)</span><input name="xmx" placeholder="8G"></label>
+                <label class="field"><span>Minimum (-Xms)</span><input name="xms" placeholder="4G"></label>
               </form>
             </div>
-            <div class="card">
-              <div class="card-h"><h2>Mods</h2><em class="count" id="cfg-mod-count">0</em></div>
-              <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="cfg-mod-filter" placeholder="Filter mods"></label>
+            <div class="panel">
+              <div class="ph"><h2>Mods<span class="n" id="cfg-mod-count"></span></h2></div>
+              <input id="cfg-mod-filter" placeholder="Filter mods" aria-label="Filter mods">
               <div id="cfg-mods" class="mods"></div>
             </div>
           </div>
@@ -602,8 +454,8 @@
 </div>
 
 <div id="toasts" role="status" aria-live="polite"></div>
-<dialog id="ask"><h3 id="ask-title"></h3><p id="ask-msg"></p>
-  <form method="dialog"><button class="btn ghost" value="">Cancel</button><button class="btn bad" value="ok" id="ask-ok">Confirm</button></form>
+<dialog id="ask" aria-labelledby="ask-title"><h3 id="ask-title"></h3><p id="ask-msg"></p>
+  <form method="dialog"><button class="btn quiet" value="">Cancel</button><button class="btn" value="alt" id="ask-alt"></button><button class="btn danger" value="ok" id="ask-ok"></button></form>
 </dialog>
 
 <script>
@@ -611,7 +463,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const api = (u, body) => fetch(u, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {}).then(r => r.json());
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // Only touch the DOM when the markup changed: keeps hover/focus/open selects alive across polls.
 function setHTML(el, html) { if (el._html !== html) { el._html = html; el.innerHTML = html; } }
 function copyText(t) {
@@ -622,14 +474,18 @@ function copyText(t) {
 function toast(msg, kind = '') {
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
   $('#toasts').appendChild(t);
-  setTimeout(() => t.classList.add('out'), kind === 'err' ? 6000 : 3200);
-  setTimeout(() => t.remove(), kind === 'err' ? 6400 : 3600);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
 }
-function ask(title, msg, ok = 'Confirm') {
+// Resolves to 'ok', 'alt' (the optional second choice) or '' when cancelled.
+function ask(title, msg, ok, alt = '') {
   const d = $('#ask');
   $('#ask-title').textContent = title; $('#ask-msg').textContent = msg; $('#ask-ok').textContent = ok;
-  d.returnValue = ''; d.showModal();
-  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+  $('#ask-alt').textContent = alt; $('#ask-alt').hidden = !alt;
+  d.showModal();
+  return new Promise(res => {  // not the close event: it fires late and could answer the next dialog
+    d.querySelector('form').onsubmit = e => res(e.submitter.value);
+    d.oncancel = () => res('');
+  });
 }
 // POST an action; surface errors (and an optional success message) as toasts, spinner on btn meanwhile.
 async function act(url, body = {}, okMsg, btn) {
@@ -658,18 +514,16 @@ function writeLog(el, lines, empty) {
     el.textContent = empty;
   if (atBottom) el.scrollTop = el.scrollHeight;
 }
-function avatar(name, cls = '') {
-  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `<span class="av ${cls}" style="--h:${h}" title="${esc(name)}">${esc(name[0] || '?').toUpperCase()}</span>`;
-}
 function ago(t) {
   const s = Date.now() / 1000 - t;
-  return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago'
-       : s < 86400 ? Math.floor(s / 3600) + 'h ago' : new Date(t * 1000).toLocaleDateString();
+  return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago'
+       : s < 86400 ? Math.floor(s / 3600) + ' h ago' : new Date(t * 1000).toLocaleDateString();
 }
-const STATE_CLS = { online: 'ok', starting: 'mid', stopping: 'mid' };
+const STATE_CLS = { online: 'ok', running: 'ok', starting: 'mid', stopping: 'mid' };
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const pill = (st, label = st) => `<span class="pill ${STATE_CLS[st] || ''}">${esc(label)}</span>`;
+const state = (st, label = cap(st)) => `<span class="st ${STATE_CLS[st] || ''}">${esc(label)}</span>`;
+const copyBtn = a => `<button class="copy" data-copy="${esc(a)}" title="Copy address"><span>${esc(a)}</span>${ic('copy')}</button>`;
+const realNames = p => ((p && p.names) || []).filter(n => n && n !== 'Anonymous Player');
 
 // --- tabs ---
 const TABS = [...$$('.nav button[data-tab]')].map(b => b.dataset.tab);
@@ -677,11 +531,19 @@ let curTab = 'overview';
 function show(tab) {
   curTab = tab;
   try { localStorage.tab = tab; } catch (e) {}
-  $$('.nav button[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('.nav button[data-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   $$('.tab').forEach(t => t.hidden = t.id !== 'tab-' + tab);
+  $$(`#tab-${tab} pre.log`).forEach(l => l.scrollTop = l.scrollHeight);  // hidden logs can't follow their tail
+  scrollTo(0, 0);
   $('#page-title').textContent = $(`.nav button[data-tab="${tab}"] span`).textContent;
-  if (tab === 'players') refreshPlayers();
-  if (tab === 'config') { loadRoot(); loadConfigServers().then(loadConfig); }
+  if (tab === 'players') refreshPlayers().then(() => {
+    if (currentPlayer || curTab !== 'players' || !lastPlayers.players.length) return;
+    openPlayer((lastPlayers.players.find(p => p.online) || lastPlayers.players[0]).name);
+  });
+  if (tab === 'config' && !cfgDirty()) { loadRoot(); loadConfigServers().then(loadConfig); }  // never reload over unsaved edits
 }
 $$('.nav button[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
 document.addEventListener('keydown', e => {
@@ -694,155 +556,155 @@ document.addEventListener('click', e => {
   if (c) { copyText(c.dataset.copy); toast('Copied ' + c.dataset.copy); return; }
   const g = e.target.closest('[data-goto]');
   if (g) { show(g.dataset.goto); return; }
+  const pl = e.target.closest('[data-player]');
+  if (pl) { openPlayer(pl.dataset.player); show('players'); return; }
   const a = e.target.closest('[data-act]');
-  if (a) { act(a.dataset.act, {}, null, a).then(tick); return; }
-  const sl = e.target.closest('#start-last');
-  if (sl) act('/api/server/start-last', {}, null, sl).then(r => { if (r.ok) toast(`Starting ${r.server}…`); refreshServers(); tick(); });
+  if (a) act(a.dataset.act, {}, null, a).then(tick);
 });
 
 let running = null;       // name of running server, or null
 let lastServers = [];
+let lastUsed = null;      // server that "Start <name>" would start
 let selectedScript = {};  // per-server chosen script
-let lastStatus = { state: 'offline' };
+let lastStatus = null;    // null until the first poll answers
 let lastBot = null;
 let lastPlayit = null;
+const isOn = () => !!lastStatus && lastStatus.state !== 'offline';
+const canCommand = () => isOn() && (!lastStatus.adopted || lastStatus.rcon);
 
-// --- overview + chrome ---
-function gauge(label, val, pct, color, sub = '') {
-  const p = Math.max(0, Math.min(100, pct || 0));
-  return `<div class="gauge"><div class="ring" style="--p:${p};--c:${color}"><b>${val}</b></div><span>${label}</span><small>${sub}</small></div>`;
-}
-const tpsColor = t => t >= 18 ? 'var(--ok)' : t >= 12 ? 'var(--mid)' : 'var(--bad)';
+// --- header + overview ---
 function renderOverview() {
-  const s = lastStatus || { state: 'offline' }, m = s.metrics || {}, p = s.players, t = s.tps, sys = s.system || {};
-  const on = s.state !== 'offline', up = s.state === 'online';
-  const b = lastBot, lp = lastPlayit, ps = (lp && lp.status) || {};
-  const names = ((p && p.names) || []).filter(n => n && n !== 'Anonymous Player');
-  const faces = names.length
-    ? `<div class="faces">${names.slice(0, 8).map(n => avatar(n, 'sm')).join('')}<em>${names.length > 8 ? `+${names.length - 8} more` : names.join(', ')}</em></div>` : '';
-  const left = on ? `<div class="hero-l">${pill(s.state)}
-      <div class="hero-name">${esc(s.name)}</div>
-      <div class="hero-meta"><button class="chip" data-copy="${esc(s.address)}">${ic('copy')}<span>${esc(s.address)}</span></button>
-        <span>up ${esc(s.uptime)}</span>${s.version ? `<span>${esc(s.version)}</span>` : ''}</div>
-      ${s.motd ? `<div class="motd">${esc(s.motd)}</div>` : ''}${faces}</div>`
-    : `<div class="hero-l">${pill('offline')}<div class="hero-name dim">Server offline</div>
-      <div class="hero-meta"><button class="btn go" id="start-last">${ic('play')}Start last server</button>
-        <button class="btn ghost" data-goto="server">Choose server</button></div></div>`;
-  const memGb = (m.mem_mb || 0) / 1024;
-  const gauges = [
-    gauge('TPS', on && t ? t.tps : '—', on && t ? t.tps / 20 * 100 : 0, tpsColor(t && t.tps), on && t && t.mspt != null ? t.mspt + ' ms/tick' : ''),
-    gauge('CPU', on ? Math.round(m.cpu || 0) + '%' : '—', on ? m.cpu : 0, 'var(--blue)', on ? (m.threads || 0) + ' threads' : ''),
-    gauge('RAM', on ? memGb.toFixed(1) + 'G' : '—', on && sys.mem_total_gb ? memGb / sys.mem_total_gb * 100 : 0, 'var(--violet)', on && sys.mem_total_gb ? `of ${sys.mem_total_gb} GB` : ''),
-    gauge('Players', up && p ? `${p.online}/${p.max}` : '—', up && p && p.max ? p.online / p.max * 100 : 0, 'var(--mid)', up && p ? (p.online ? 'online now' : 'nobody on') : ''),
-  ];
-  $('#ov-hero').classList.toggle('off', !on);
-  setHTML($('#ov-hero'), left + `<div class="gauges">${gauges.join('')}</div>`);
-
-  const svc = (icon, name, isOn, sub, start, stop) => `<div class="svc">
-      <span class="svc-ic${isOn ? ' on' : ''}">${ic(icon)}</span>
-      <div class="svc-t"><b>${name}</b><small>${sub}</small></div>
-      ${start ? `<button class="btn sm ${isOn ? '' : 'go'}" data-act="${isOn ? stop : start}">${isOn ? 'Stop' : 'Start'}</button>` : ''}</div>`;
-  setHTML($('#ov-services'), [
-    svc('server', 'Minecraft server', on, on ? `${esc(s.name)} · ${esc(s.state)}` : 'offline'),
-    svc('bot', 'Discord bot', b && b.running, b ? (b.running ? 'running' : 'stopped') : '…', '/api/bot/start', '/api/bot/stop'),
-    ps.error ? svc('globe', 'Playit tunnel', false, 'playit not found')
-      : svc('globe', 'Playit tunnel', ps.running, lp ? (ps.running ? (ps.uptime ? 'up ' + esc(ps.uptime) : 'running') : esc(ps.phase || 'stopped')) : '…', '/api/playit/start', '/api/playit/stop'),
-  ].join(''));
-
-  // sidebar + top bar
-  $('#nd-server').className = 'dot ' + (STATE_CLS[s.state] || '');
-  $('#nd-bot').className = 'dot ' + (b && b.running ? 'ok' : '');
-  $('#nd-playit').className = 'dot ' + (ps.running ? 'ok' : '');
-  $('#nd-players').textContent = up && p && p.online ? p.online : '';
-  for (const [id, live] of [['#ov-live', on], ['#srv-live', on], ['#bot-live', b && b.running], ['#playit-live', ps.running]])
-    $(id).className = 'live' + (live ? ' ok' : '');
-  setHTML($('#page-sub'), on ? `${pill(s.state)}<span>${esc(s.name)}</span><span>·</span><span>up ${esc(s.uptime)}</span>${up && p ? `<span>·</span><span>${p.online}/${p.max} players</span>` : ''}`
-    : '<span>No server running</span>');
-  setHTML($('#side-join'), lp && lp.address
-    ? `<span class="lbl">Join address</span><button class="chip" data-copy="${esc(lp.address)}" title="Copy ${esc(lp.address)}">${ic('copy')}<span>${esc(lp.address)}</span></button>` : '');
+  const s = lastStatus; if (!s) return;
+  const m = s.metrics || {}, p = s.players, t = s.tps, sys = s.system || {};
+  const on = isOn(), b = lastBot, lp = lastPlayit, ps = (lp && lp.status) || {};
   const botOn = !!(b && b.running), tunOn = !!ps.running;
-  $('#start-all').disabled = on && botOn && tunOn;
-  $('#stop-mc').disabled = !on && !tunOn;
-  $('#stop-all').disabled = !on && !botOn && !tunOn;
+
+  setHTML($('#top-server'), on
+    ? `<div class="top-name">${esc(s.name)}</div><div class="top-sub">${state(s.state)}<span>Up ${esc(s.uptime)}</span>${p ? `<span>${p.online} of ${p.max} players</span>` : ''}</div>`
+    : `<div class="top-name">No server running</div>`);
+  setHTML($('#top-join'), lp && lp.address ? copyBtn(lp.address) : '');
+  const last = lastServers.find(x => x.name === lastUsed && x.scripts.length);
+  $('#start-last').hidden = on || !last;
+  if (last && !$('#start-last').classList.contains('busy')) $('#start-last').textContent = 'Start ' + last.name;
+  $('#start-all').hidden = (on || !last) && botOn && tunOn;
+  $('#stop-btn').hidden = !on;
+  $('#stop-btn').disabled = s.state === 'stopping';
+  $('#stop-all').hidden = !on && !botOn && !tunOn;
+
+  $('#nd-server').className = 'dot ' + (STATE_CLS[s.state] || '');
+  $('#nd-bot').className = 'dot ' + (botOn ? 'ok' : '');
+  $('#nd-playit').className = 'dot ' + (tunOn ? 'ok' : '');
+  $('#nd-players').textContent = p && p.online ? p.online : '';
+
+  // TPS colour always comes with a word saying what it means
+  const tps = t && t.tps, slow = t ? (tps >= 18 ? '' : tps >= 12 ? 'low' : 'crit') : '';
+  setMetric('tps', t ? tps : '—', t ? (slow ? (slow === 'low' ? 'Running slow' : 'Lagging badly') : 'Full speed') + (t.mspt != null ? `, ${t.mspt} ms per tick` : '')
+    : s.state === 'online' ? 'Needs the spark mod' : '', slow);
+  setMetric('players', p ? p.online : '—', p ? `of ${p.max}` : '');
+  setMetric('cpu', on ? Math.round(m.cpu || 0) + '%' : '—', on ? 'of the whole PC' : '');
+  setMetric('mem', on ? ((m.mem_mb || 0) / 1024).toFixed(1) + ' GB' : '—', on && sys.mem_total_gb ? `of ${sys.mem_total_gb} GB in this PC` : '');
+
+  const names = realNames(p);
+  $('#ov-online-n').textContent = p ? p.online : '';
+  setHTML($('#ov-online'), names.length
+    ? `<div class="names">${names.map(n => `<button class="link" data-player="${esc(n)}">${esc(n)}</button>`).join('')}</div>`
+    : `<div class="empty">${p && p.online ? 'The server isn’t sharing names. Set enable-query=true in server.properties.' : 'Nobody is on.'}</div>`);
+
+  const svc = (name, live, sub, base) => `<div><span class="dot ${live ? 'ok' : ''}"></span>
+      <div class="t"><span>${name}</span><small>${sub}</small></div>
+      ${base ? `<button class="btn sm" data-act="${base}/${live ? 'stop' : 'start'}">${live ? 'Stop' : 'Start'}</button>` : ''}</div>`;
+  setHTML($('#ov-services'),
+    svc('Discord bot', botOn, b ? (botOn ? 'Running' : 'Stopped') : 'Checking…', b && '/api/bot')
+    + (ps.error ? svc('Tunnel', false, 'playit is not installed')
+      : svc('Tunnel', tunOn, lp ? (tunOn ? (ps.uptime ? 'Up ' + esc(ps.uptime) : 'Running') : esc(cap(ps.phase || 'stopped'))) : 'Checking…', lp && '/api/playit')));
 }
+$('#start-last').onclick = async () => {
+  const r = await act('/api/server/start-last', {}, null, $('#start-last'));
+  if (r.ok) toast(`Starting ${r.server}…`);
+  refreshServers(); tick();
+};
 
 // --- MC server tab ---
 async function refreshServers() {
-  const { servers, running: run } = await api('/api/servers');
-  running = run; lastServers = servers;
+  const { servers, running: run, last } = await api('/api/servers');
+  running = run; lastServers = servers; lastUsed = last;
   setHTML($('#server-list'), servers.length ? servers.map(s => {
     const isRun = run === s.name, n = esc(s.name);
-    const pick = s.scripts.length > 1
-      ? `<select data-name="${n}">${s.scripts.map(x => `<option${selectedScript[s.name] === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '';
-    return `<div class="srv-row${isRun ? ' running' : ''}"><svg><use href="#i-cube"/></svg>
-      <div class="srv-t"><b>${n}</b><small>port ${s.port}${s.scripts.length ? (s.scripts.length === 1 ? ' · ' + esc(s.scripts[0]) : '') : ' · no start .bat'}</small></div>
-      ${isRun ? pill(lastStatus.state === 'offline' ? 'starting' : lastStatus.state)
-              : `${pick}<button class="btn sm go" data-start="${n}"${run !== null || !s.scripts.length ? ' disabled' : ''}>${ic('play')}Start</button>`}</div>`;
-  }).join('') : '<div class="empty sm">No servers found — set the servers folder on the Config tab.</div>');
+    const pick = s.scripts.length > 1 && !isRun
+      ? `<select data-name="${n}" aria-label="Start script for ${n}">${s.scripts.map(x => `<option${selectedScript[s.name] === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '';
+    return `<div class="srv-row"><div class="t"><span>${n}</span><small>${s.scripts.length ? 'Port ' + s.port : 'No start .bat in this folder'}</small></div>
+      ${isRun ? state(isOn() ? lastStatus.state : 'starting')
+              : s.scripts.length ? `${pick}<button class="btn sm" data-start="${n}">${run !== null ? 'Switch' : 'Start'}</button>` : ''}</div>`;
+  }).join('') : '<div class="empty">No servers here yet. <button class="link" data-goto="config">Choose your servers folder</button></div>');
+  renderOverview();
 }
 $('#server-list').addEventListener('change', e => { if (e.target.dataset.name) selectedScript[e.target.dataset.name] = e.target.value; });
 $('#server-list').addEventListener('click', async e => {
   const b = e.target.closest('button[data-start]'); if (!b) return;
   const name = b.dataset.start, s = lastServers.find(x => x.name === name);
+  if (running !== null && !await ask(`Switch to ${name}?`, `Only one server runs at a time. ${stopEffect()} Then ${name} starts.`, `Stop ${running} and switch`)) return;
   const script = selectedScript[name] || s.scripts[0];
-  const r = await act('/api/server/start', { name, script }, `Starting ${name}…`, b);
-  if (r.replaced) toast(`Stopped ${r.replaced} first`);
+  await act('/api/server/start', { name, script }, `Starting ${name}…`, b);
   refreshServers(); refreshStatus();
 });
 
 function statusPanel(d) {
-  if (d.state === 'offline') return '<div class="empty sm">No server running — start one from the list.</div>';
-  const m = d.metrics || {}, p = d.players, t = d.tps, sys = d.system;
-  const cells = [
-    ['Address', `<button class="chip" data-copy="${esc(d.address)}">${ic('copy')}<span>${esc(d.address)}</span></button>`],
-    ['Uptime', esc(d.uptime)],
+  if (d.state === 'offline') return '<div class="empty">Nothing is running. Start a server from the list.</div>';
+  const m = d.metrics || {}, t = d.tps, sys = d.system;
+  const facts = [
     ['Version', esc(d.version || '—')],
-    ['Players', p ? `${p.online} / ${p.max}` : '—'],
-    ['TPS', t ? `${t.tps}${t.mspt != null ? ` <small>${t.mspt} ms/tick</small>` : ''}` : '<small>— spark only</small>'],
-    ['CPU', `${m.cpu ?? 0}%`],
-    ['Memory', `${m.mem_mb ?? 0} <small>MB</small>`],
+    ['Local address', `<button class="link" data-copy="${esc(d.address)}" title="Copy">${esc(d.address)}</button>`],
+    ['Server memory', `${((m.mem_mb || 0) / 1024).toFixed(1)} GB`],
+    ['PC memory', sys ? `${sys.mem_used_gb} of ${sys.mem_total_gb} GB` : '—'],
+    ['Server CPU', `${m.cpu ?? 0}%`],
     ['Threads', m.threads ?? '—'],
-    ['Disk I/O', `${m.disk_read ?? 0} <small>R</small> · ${m.disk_write ?? 0} <small>W MB/s</small>`],
-    ['System RAM', sys ? `${sys.mem_used_gb} / ${sys.mem_total_gb} <small>GB · ${sys.mem_pct}%</small>` : '—'],
+    ['Disk read / write', `${m.disk_read ?? 0} / ${m.disk_write ?? 0} MB/s`],
+    ['Tick time', t && t.mspt != null ? `${t.mspt} ms` : '—'],
+    ['TPS: 5 s, 10 s, 1 min, 5 min, 15 min', t && t.series ? t.series.map(esc).join(', ') : t ? t.tps : 'Needs the spark mod', 1],
   ];
-  return (d.adopted ? `<div class="note" style="margin-bottom:12px">${ic('info')}<span>${d.rcon ? 'Reconnected to a running server — commands go via RCON.'
-      : 'Reconnected to a running server — console is read-only. Enable RCON and restart to send commands.'}</span></div>` : '')
-    + `<div class="stats">${cells.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`
-    + (d.motd ? `<div class="motd" style="margin-top:10px">“${esc(d.motd)}”</div>` : '')
-    + (t && t.series ? `<div class="muted" style="margin-top:6px">TPS 5s / 10s / 1m / 5m / 15m — ${t.series.join(' · ')}</div>` : '');
+  return (d.adopted ? `<div class="note" style="margin-bottom:12px">${d.rcon ? 'Reconnected to a server that was already running. Commands go over RCON.'
+      : 'Reconnected to a server that was already running. The console is read-only until you turn on RCON in server.properties and restart it.'}</div>` : '')
+    + `<dl class="facts">${facts.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 }
 
 async function refreshStatus() {
-  const d = await api('/api/server/status');
+  let d;
+  try { d = await api('/api/server/status'); $('#lost').hidden = true; }
+  catch (e) { $('#lost').hidden = false; return; }
   lastStatus = d;
-  const on = d.state !== 'offline';
-  setHTML($('#status-pill'), pill(d.state));
+  const on = isOn(), canCmd = canCommand();
   setHTML($('#status-panel'), statusPanel(d));
-  $('#stop-btn').hidden = !on;
   renderServerLog();
-  writeLog($('#overview-server-log'), d.log, on ? '(waiting for output)' : 'No server running.');
-  const canCmd = on && (!d.adopted || d.rcon);
+  writeLog($('#overview-server-log'), d.log, on ? 'Waiting for output…' : 'No server running.');
   $('#cmd').disabled = !canCmd; $('#cmd-send').disabled = !canCmd;
-  $('#cmd').placeholder = (d.adopted && !d.rcon)
-    ? 'Read-only console — enable RCON + restart to send commands to a reconnected server'
-    : on ? 'Console command (e.g. say hello)  ·  ↑↓ history' : 'Start a server to send commands';
+  $('#cmd').placeholder = on && !canCmd ? 'Read-only: this server has no RCON'
+    : on ? 'Type a command, e.g. say hello   ( / jumps here, ↑ ↓ for history )' : 'Start a server to send commands';
+  if (!on) $('#cmd-out').hidden = true;
   renderPlayersAdmin(d, canCmd);
-  $$('#quick-actions .qa').forEach(b => b.disabled = !canCmd);
+  $$('#quick-actions .qa').forEach(b => { if (!b.classList.contains('busy')) b.disabled = !canCmd; });
   $('#backup-now').disabled = !on;
+  $('#backup-now').title = on ? '' : 'Start a server to back up its world';
   renderOverview();
 }
+// What stopping the current server really does: without a console or RCON it can only be killed.
+function stopEffect() {
+  const n = (lastStatus && lastStatus.players && lastStatus.players.online) || 0;
+  return (n ? `${n} ${n === 1 ? 'player' : 'players'} will be disconnected. ` : '')
+    + (canCommand() ? 'The world is saved before it shuts down.'
+                    : 'This server has no RCON, so it is closed by force and anything since its last autosave is lost.');
+}
 $('#stop-btn').onclick = async () => {
-  if (!await ask('Stop the server?', 'Players are disconnected and the world is saved before shutdown.', 'Stop server')) return;
-  await act('/api/server/stop', {}, 'Stopping server…', $('#stop-btn')); refreshStatus();
+  const r = await ask(`Stop ${lastStatus.name}?`, `${stopEffect()} The tunnel closes too.`, 'Stop now', canCommand() ? 'Warn players, stop in 30 s' : '');
+  if (r === 'ok') await act('/api/server/stop', {}, 'Stopping the server…', $('#stop-btn'));
+  else if (r === 'alt') await act('/api/server/stop-countdown', {}, 'Players are being warned. Stopping in 30 seconds.', $('#stop-btn'));
+  if (r) refreshStatus();
 };
 
 function renderServerLog() {
   if ($('#log-pause').checked) return;  // frozen
-  const d = lastStatus || {};
-  const emptyMsg = d.state === 'offline' ? 'No server running.' : '(waiting for output)';
-  const f = $('#log-filter').value.trim().toLowerCase();
-  const lines = d.log || [];
-  writeLog($('#server-log'), f ? lines.filter(l => l.toLowerCase().includes(f)) : lines, emptyMsg);
+  const f = $('#log-filter').value.trim().toLowerCase(), all = (lastStatus && lastStatus.log) || [];
+  const lines = f ? all.filter(l => l.toLowerCase().includes(f)) : all;
+  writeLog($('#server-log'), lines, f && all.length ? `No lines contain “${f}”.` : isOn() ? 'Waiting for output…' : 'No server running.');
 }
 $('#log-filter').oninput = renderServerLog;
 $('#log-pause').onchange = renderServerLog;
@@ -870,40 +732,40 @@ async function sendCmd() {
   if (!cmd) return;
   cmdHistory.push(cmd); histIdx = -1;
   const r = await act('/api/server/command', { cmd });
-  if (!r.error) { $('#cmd').value = ''; if (r.output) toast(r.output.slice(0, 240)); }
+  if (!r.error) {
+    $('#cmd').value = '';
+    $('#cmd-out').hidden = !r.output;  // RCON replies don't reach the log, so show them here
+    $('#cmd-out').textContent = r.output ? `${cmd}\n${r.output}` : '';
+  }
   refreshStatus();
 }
 
 // --- Discord bot tab ---
+const BOT_KEYS = ['CHANNEL_ID', 'MC_HOST', 'MC_PORT', 'POLL_INTERVAL', 'GUILD_ID'];
 let botFormDirty = false;
-$('#bot-form').addEventListener('input', () => botFormDirty = true);
+$('#bot-form').addEventListener('input', () => { botFormDirty = true; $('#bot-save').disabled = false; });
+$('#bot-form').onsubmit = e => e.preventDefault();
 
 async function refreshBot() {
   const d = await api('/api/bot');
   lastBot = d;
-  const b = $('#bot-badge');
-  b.textContent = d.running ? 'running' : 'stopped';
-  b.className = 'pill ' + (d.running ? 'ok' : '');
-  if (!botFormDirty) {
-    const s = d.settings;
-    for (const k of ['CHANNEL_ID','MC_HOST','MC_PORT','POLL_INTERVAL','GUILD_ID'])
-      $(`#bot-form [name="${k}"]`).value = s[k] ?? '';
-    setHTML($('#token-state'), s.DISCORD_TOKEN_set ? '<span class="tag wl">set · hidden</span>'
-      : '<span class="tag ban">not set</span> add DISCORD_TOKEN to the bot .env');
-  }
-  $('#bot-start').disabled = d.running;
-  $('#bot-stop').disabled = !d.running;
-  writeLog($('#bot-log'), d.log, 'Bot not running.');
+  setHTML($('#bot-badge'), state(d.running ? 'running' : 'stopped'));
+  if (!botFormDirty) for (const k of BOT_KEYS) $(`#bot-form [name="${k}"]`).value = d.settings[k] ?? '';
+  $('#token-state').textContent = d.settings.DISCORD_TOKEN_set ? 'The Discord token is set. It stays in the bot’s .env file and is never shown.'
+    : 'No Discord token yet. Add DISCORD_TOKEN to the bot’s .env file before starting it.';
+  $('#bot-start').hidden = d.running;
+  $('#bot-stop').hidden = !d.running;
+  writeLog($('#bot-log'), d.log, d.running ? 'Waiting for output…' : 'The bot is not running.');
   renderOverview();
 }
 
 $('#bot-save').onclick = async () => {
   const f = $('#bot-form'), body = {};
-  for (const k of ['CHANNEL_ID','MC_HOST','MC_PORT','POLL_INTERVAL','GUILD_ID']) body[k] = f[k].value.trim();
-  const r = await act('/api/bot/settings', body, 'Bot settings saved', $('#bot-save'));
-  if (!r.error) { botFormDirty = false; refreshBot(); }
+  for (const k of BOT_KEYS) body[k] = f[k].value.trim();
+  const r = await act('/api/bot/settings', body, lastBot && lastBot.running ? 'Saved. Restart the bot to use the new settings.' : 'Bot settings saved', $('#bot-save'));
+  if (!r.error) { botFormDirty = false; $('#bot-save').disabled = true; refreshBot(); }
 };
-$('#bot-start').onclick = async () => { await act('/api/bot/start', {}, 'Bot starting…', $('#bot-start')); refreshBot(); };
+$('#bot-start').onclick = async () => { await act('/api/bot/start', {}, 'Starting the bot…', $('#bot-start')); refreshBot(); };
 $('#bot-stop').onclick = async () => { await act('/api/bot/stop', {}, 'Bot stopped', $('#bot-stop')); refreshBot(); };
 
 // --- Playit tab ---
@@ -911,77 +773,72 @@ async function refreshPlayit() {
   const d = await api('/api/playit');
   lastPlayit = d;
   const s = d.status || {};
-  setHTML($('#playit-address'), d.address
-    ? `<div class="addr-big"><div><span class="lbl">Join address</span><b>${esc(d.address)}</b></div>
-       <button class="btn sm icon" data-copy="${esc(d.address)}" title="Copy">${ic('copy')}</button></div>` : '');
-  const b = $('#playit-badge');
-  b.textContent = s.error ? 'not found' : (s.running ? 'running' : (s.phase || 'stopped'));
-  b.className = 'pill ' + (s.running ? 'ok' : s.error ? 'bad' : '');
-  setHTML($('#playit-status'), s.error ? `<div class="note">${ic('info')}<span>${esc(s.error)}</span></div>`
-    : [['Phase', s.phase || '—'], ['Uptime', s.uptime || '—'], ['Version', s.version || '—'],
-       ['Secret', s.secret_configured ? 'configured' : 'missing']]
-      .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join(''));
-  $('#playit-start').disabled = !!s.error || s.running;
-  $('#playit-stop').disabled = !!s.error || !s.running;
-  writeLog($('#playit-log'), d.log, '(no log output)');
+  setHTML($('#playit-address'), d.address ? `<div class="muted" style="margin-bottom:4px">Address players join</div>${copyBtn(d.address)}`
+    : '<div class="empty">No join address set. Add playit_address to config.json to show it here.</div>');
+  setHTML($('#playit-badge'), s.error ? state('', 'Not installed') : state(s.running ? 'running' : 'stopped', cap(s.running ? 'running' : s.phase || 'stopped')));
+  setHTML($('#playit-status'), s.error ? `<div class="note">${esc(s.error)}</div>`
+    : [['Uptime', s.uptime || '—'], ['Agent version', s.version || '—'], ['Secret key', s.secret_configured ? 'Set up' : 'Missing']]
+      .map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join(''));
+  $('#playit-start').hidden = !!s.error || s.running;
+  $('#playit-stop').hidden = !!s.error || !s.running;
+  writeLog($('#playit-log'), d.log, 'The log is empty.');
   renderOverview();
 }
-$('#playit-start').onclick = async () => { await act('/api/playit/start', {}, 'Tunnel starting…', $('#playit-start')); refreshPlayit(); };
+$('#playit-start').onclick = async () => { await act('/api/playit/start', {}, 'Starting the tunnel…', $('#playit-start')); refreshPlayit(); };
 $('#playit-stop').onclick = async () => { await act('/api/playit/stop', {}, 'Tunnel stopped', $('#playit-stop')); refreshPlayit(); };
 
-// --- player admin, quick actions, backups ---
+// --- who's online (server tab), quick commands, backups ---
+const PLAYER_WARN = {
+  kick: 'They are disconnected right away but can rejoin.',
+  ban: 'They are disconnected right away and can’t rejoin until you unban them.',
+  kill: 'Their items drop where they stand.',
+  starve: 'Their hunger drains to nothing over the next 30 seconds.',
+};
+const PLAYER_DONE = {
+  kick: 'Kicked', ban: 'Banned', pardon: 'Unbanned', op: 'Made op:', deop: 'Removed op from', whitelist_add: 'Whitelisted',
+  whitelist_remove: 'Removed from whitelist:', kill: 'Killed', heal: 'Healed', feed: 'Fed', starve: 'Starving', tp: 'Teleported', gamemode: 'Changed gamemode for',
+};
 function renderPlayersAdmin(d, canCmd) {
-  const el = $('#players-admin');
-  const names = (d.players && d.players.names || []).filter(n => n && n !== 'Anonymous Player');
-  if (d.state === 'offline' || !names.length) { setHTML(el, ''); return; }
-  const acts = [['kick','Kick',''],['ban','Ban','bad'],['op','Op',''],['whitelist_add','Whitelist','']];
-  setHTML(el, `<div class="sub-h"><span class="lbl">Online now</span><em class="count">${d.players.online}</em></div>` +
-    names.map(n => `<div class="prow">${avatar(n, 'sm')}<span class="pname">${esc(n)}</span>` +
-      acts.map(([a, label, cls]) => `<button class="btn xs ${cls}" data-p="${esc(n)}" data-a="${a}"${canCmd ? '' : ' disabled'}>${label}</button>`).join('') +
-      `</div>`).join(''));
+  const names = realNames(d.players), dis = canCmd ? '' : ' disabled';
+  $('#players-admin-box').hidden = !names.length;
+  $('#players-admin-n').textContent = d.players ? d.players.online : '';
+  setHTML($('#players-admin'), names.map(n => `<div><div class="t"><button class="link" data-player="${esc(n)}">${esc(n)}</button></div>
+      <button class="btn sm" data-p="${esc(n)}" data-a="kick"${dis}>Kick</button><button class="btn sm red" data-p="${esc(n)}" data-a="ban"${dis}>Ban</button></div>`).join(''));
 }
 $('#players-admin').addEventListener('click', async e => {
   const b = e.target.closest('button[data-a]');
   if (!b) return;
   const name = b.dataset.p, action = b.dataset.a;
-  if ((action === 'ban' || action === 'kick') && !await ask(`${cap(action)} ${name}?`, 'They are disconnected from the server immediately.', cap(action))) return;
-  await act('/api/server/player', { name, action }, `${action.replace('_add', '')}: ${name}`, b);
+  if (!await ask(`${cap(action)} ${name}?`, PLAYER_WARN[action], cap(action))) return;
+  await act('/api/server/player', { name, action }, `${PLAYER_DONE[action]} ${name}`, b);
   refreshStatus();
 });
-$$('#quick-actions .qa[data-cmd]').forEach(b => {
-  b.onclick = () => act('/api/server/command', { cmd: b.dataset.cmd }, `Sent: ${b.dataset.cmd}`, b);
+$$('#quick-actions .qa').forEach(b => {
+  b.onclick = () => act('/api/server/command', { cmd: b.dataset.cmd }, `Sent “${b.dataset.cmd}”`, b);
 });
-$('#stop-countdown').onclick = async () => {
-  if (!await ask('Stop with a 30s warning?', 'Players get a countdown in chat, then the server saves and stops.', 'Start countdown')) return;
-  act('/api/server/stop-countdown', {}, 'Countdown started — stopping in 30s');
-};
 $('#backup-now').onclick = async () => {
   await act('/api/server/backup', {}, 'Backup started', $('#backup-now')); refreshBackup();
 };
+const mb = n => n >= 1024 ? (n / 1024).toFixed(1) + ' GB' : Math.round(n) + ' MB';
 async function refreshBackup() {
-  const d = await api('/api/backup'); const s = d.status || {};
+  const d = await api('/api/backup'), s = d.status || {}, files = d.files || [];
   setHTML($('#backup-status'),
     s.state === 'running' ? '<span class="spin"></span> Backing up…' :
-    s.state === 'done' ? `Last: ${esc(s.file)} · ${s.size_mb} MB${s.skipped ? ` · ${s.skipped} locked files skipped` : ''}` :
-    s.state === 'error' ? `<span style="color:#ff8080">Backup failed: ${esc(s.error || '')}</span>` : '');
-  setHTML($('#backup-list'), (d.files && d.files.length)
-    ? d.files.map(f => `<div class="brow">${ic('archive')}<span>${esc(f.name)}</span><small>${f.size_mb} MB</small></div>`).join('')
-    : '<div class="empty sm">No backups yet.</div>');
+    s.state === 'done' && s.skipped ? `Last backup finished, but skipped ${s.skipped} locked files.` :
+    s.state === 'error' ? `<span style="color:var(--bad)">Backup failed: ${esc(s.error || '')}</span>` : '');
+  setHTML($('#backup-list'), files.length
+    ? files.map(f => `<div><div class="t"><span title="${esc(f.name)}">${esc(f.name.replace(/\.zip$/, ''))}</span></div><small>${mb(f.size_mb)}</small></div>`).join('')
+    : `<div class="empty">${isOn() ? 'No backups yet.' : 'Backups are listed once a server has been started.'}</div>`);
 }
 
 // --- header actions ---
 $('#start-all').onclick = async () => {
   const r = await act('/api/start-all', {}, null, $('#start-all'));
-  if (r.result) toast(`Server: ${r.result.server} · Bot: ${r.result.bot} · Tunnel: ${r.result.playit}`);
-  refreshServers(); tick();
-};
-$('#stop-mc').onclick = async () => {
-  if (!await ask('Stop server + tunnel?', 'The Minecraft server saves and stops and the playit tunnel goes down. The Discord bot keeps running.', 'Stop both')) return;
-  await act('/api/stop-server-playit', {}, 'Stopping server and tunnel…', $('#stop-mc'));
+  if (r.result) toast(`Server: ${r.result.server}. Bot: ${r.result.bot}. Tunnel: ${r.result.playit}.`);
   refreshServers(); tick();
 };
 $('#stop-all').onclick = async () => {
-  if (!await ask('Stop everything?', 'Stops the Minecraft server, the Discord bot, and the playit tunnel.', 'Stop all')) return;
+  if (!await ask('Stop everything?', `The server, the Discord bot and the tunnel all stop.${isOn() ? ' ' + stopEffect() : ''}`, 'Stop everything')) return;
   await act('/api/stop-all', {}, 'Stopping everything…', $('#stop-all'));
   refreshServers(); tick();
 };
@@ -995,10 +852,25 @@ const PROP_FIELDS = [
   ['white-list','bool'], ['allow-nether','bool'], ['allow-flight','bool'],
   ['enable-command-block','bool'],
 ];
-let cfgMods = [];
+const PROP_LABEL = { motd: 'Message of the day', pvp: 'PvP', 'white-list': 'Whitelist only', 'allow-nether': 'Nether', 'allow-flight': 'Allow flight',
+  'enable-command-block': 'Command blocks', 'spawn-protection': 'Spawn protection (blocks)', 'view-distance': 'View distance (chunks)', 'simulation-distance': 'Simulation distance (chunks)' };
+let cfgMods = [], cfgName = null;
+// Forms remember what was loaded, so only edited values are saved and nothing unsaved is thrown away.
+const val = el => el.type === 'checkbox' ? String(el.checked) : el.value;
+const edits = form => [...form.querySelectorAll('[name]')].filter(el => el._was !== undefined && val(el) !== el._was);
+const cfgDirty = () => edits($('#cfg-props')).length + edits($('#cfg-mem')).length > 0;
+function markEdits() {
+  for (const [form, btn] of [['#cfg-props', '#cfg-props-save'], ['#cfg-mem', '#cfg-mem-save']]) {
+    const changed = edits($(form));
+    $(form).querySelectorAll('[name]').forEach(el => el.closest('.field').classList.toggle('changed', changed.includes(el)));
+    $(btn).disabled = !changed.length;
+  }
+}
+const remember = form => { form.querySelectorAll('[name]').forEach(el => el._was = val(el)); markEdits(); };
+for (const f of ['#cfg-props', '#cfg-mem']) { $(f).addEventListener('input', markEdits); $(f).onsubmit = e => e.preventDefault(); }
 async function loadConfigServers() {
   const { servers } = await api('/api/servers');
-  const sel = $('#cfg-server'), cur = sel.value || running;
+  const sel = $('#cfg-server'), cur = sel.value || running || lastUsed;
   sel.innerHTML = servers.map(s => `<option>${esc(s.name)}</option>`).join('');
   if (cur && servers.some(s => s.name === cur)) sel.value = cur;
 }
@@ -1011,97 +883,125 @@ $('#cfg-root-browse').onclick = async () => {
   if (r.path) $('#cfg-root').value = r.path;
 };
 $('#cfg-root-save').onclick = async () => {
+  if (cfgDirty() && !await ask('Discard unsaved changes?', `Your edits to ${cfgName} haven’t been saved.`, 'Discard')) return;
   const r = await act('/api/settings', { servers_root: $('#cfg-root').value.trim() }, null, $('#cfg-root-save'));
   if (r.error) return;
-  toast(`Saved — found ${r.count} server${r.count === 1 ? '' : 's'}`);
+  toast(`Found ${r.count} server${r.count === 1 ? '' : 's'} in that folder`);
   refreshServers(); loadConfigServers().then(loadConfig);
 };
 async function loadConfig() {
   const name = $('#cfg-server').value;
-  if (!name) return;
+  if (!name) { $('#cfg-props').innerHTML = '<div class="empty">No server to edit. Choose your servers folder above.</div>'; renderMods(); return; }
   const d = await api('/api/server/config?name=' + encodeURIComponent(name));
   if (d.error) { toast(d.error, 'err'); return; }
+  cfgName = name;
   setHTML($('#cfg-running'), d.running
-    ? `${ic('info')}<span>This server is running — property changes apply on restart and may be overwritten when it stops. Edit while stopped.</span>` : '');
-  const p = d.properties || {};
-  const label = k => ({ motd: 'MOTD', pvp: 'PvP' })[k] || cap(k.replace(/-/g, ' '));
-  const fields = [], switches = [];
+    ? `${esc(name)} is running. Changes apply after a restart, and the server may overwrite them when it stops, so stop it before editing.` : '');
+  const p = d.properties || {}, fields = [], switches = [];
   for (const [k, t] of PROP_FIELDS) {
-    const v = p[k] ?? '';
+    const v = p[k] ?? '', label = PROP_LABEL[k] || cap(k.replace(/-/g, ' '));
     if (t === 'bool')
-      switches.push(`<label class="field sw" title="${k}"><span>${label(k)}</span><input type="checkbox" class="switch" name="${k}"${v === 'true' ? ' checked' : ''}></label>`);
-    else if (t.startsWith('select:'))
-      fields.push(`<label class="field" title="${k}"><span>${label(k)}</span><select name="${k}">` + t.slice(7).split(',').map(o => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('') + `</select></label>`);
-    else
-      fields.push(`<label class="field" title="${k}"${k === 'motd' ? ' style="grid-column:1/-1"' : ''}><span>${label(k)}</span><input name="${k}" type="${t === 'number' ? 'number' : 'text'}" value="${esc(v)}"></label>`);
+      switches.push(`<label class="field sw" title="${k}"><input type="checkbox" name="${k}"${v === 'true' ? ' checked' : ''}><span>${label}${k in p ? '' : ' (not set)'}</span></label>`);
+    else if (t.startsWith('select:')) {
+      const opts = t.slice(7).split(',');
+      fields.push(`<label class="field" title="${k}"><span>${label}</span><select name="${k}">${opts.includes(v) ? '' : `<option value="${esc(v)}" selected>${esc(v) || 'not set'}</option>`}`
+        + opts.map(o => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('') + `</select></label>`);
+    } else
+      fields.push(`<label class="field${k === 'motd' ? ' full' : ''}" title="${k}"><span>${label}</span><input name="${k}" type="${t}" value="${esc(v)}"></label>`);
   }
   $('#cfg-props').innerHTML = `<div class="fields">${fields.join('')}</div><div class="fields">${switches.join('')}</div>`;
   $('#cfg-mem [name=xmx]').value = (d.mem && d.mem.xmx) || '';
   $('#cfg-mem [name=xms]').value = (d.mem && d.mem.xms) || '';
+  remember($('#cfg-props')); remember($('#cfg-mem'));
   cfgMods = d.mods || [];
-  $('#cfg-mod-count').textContent = cfgMods.length;
   renderMods();
 }
 function renderMods() {
   const q = $('#cfg-mod-filter').value.trim().toLowerCase();
   const list = q ? cfgMods.filter(m => m.toLowerCase().includes(q)) : cfgMods;
+  $('#cfg-mod-count').textContent = cfgMods.length;
   $('#cfg-mods').innerHTML = list.length ? list.map(m => `<div title="${esc(m)}">${esc(m)}</div>`).join('')
-    : `<div class="empty sm">${cfgMods.length ? 'No match.' : 'No mods folder / no jars.'}</div>`;
+    : `<div class="empty">${cfgMods.length ? 'No mods match.' : 'This server has no mods.'}</div>`;
 }
 $('#cfg-mod-filter').oninput = renderMods;
-$('#cfg-server').onchange = loadConfig;
-$('#cfg-props-save').onclick = () => {
-  const updates = {};
-  $('#cfg-props').querySelectorAll('[name]').forEach(el => updates[el.name] = el.type === 'checkbox' ? String(el.checked) : el.value);
-  act('/api/server/properties', { name: $('#cfg-server').value, updates }, 'server.properties saved', $('#cfg-props-save'));
+$('#cfg-server').onchange = async () => {
+  if (cfgDirty() && !await ask('Discard unsaved changes?', `Your edits to ${cfgName} haven’t been saved.`, 'Discard')) { $('#cfg-server').value = cfgName; return; }
+  loadConfig();
 };
-$('#cfg-mem-save').onclick = () => act('/api/server/memory', {
-  name: $('#cfg-server').value, xmx: $('#cfg-mem [name=xmx]').value, xms: $('#cfg-mem [name=xms]').value },
-  'Memory settings saved', $('#cfg-mem-save'));
+$('#cfg-props-save').onclick = async () => {
+  const updates = {};
+  edits($('#cfg-props')).forEach(el => updates[el.name] = val(el));
+  const r = await act('/api/server/properties', { name: cfgName, updates }, 'Saved server.properties', $('#cfg-props-save'));
+  if (!r.error) remember($('#cfg-props')); else markEdits();
+};
+$('#cfg-mem-save').onclick = async () => {
+  const r = await act('/api/server/memory', { name: cfgName, xmx: $('#cfg-mem [name=xmx]').value, xms: $('#cfg-mem [name=xms]').value },
+    'Saved. The new limit applies at the next start.', $('#cfg-mem-save'));
+  if (!r.error) remember($('#cfg-mem')); else markEdits();
+};
 
-// --- history + alerts ---
-function sparkline(vals, color, w = 300, h = 56) {
-  const nums = vals.filter(v => v != null);
-  if (nums.length < 2) return '<div class="spark empty sm">collecting…</div>';
-  const min = Math.min(...nums), max = Math.max(...nums), span = (max - min) || 1, n = vals.length;
-  const pts = vals.map((v, i) => v == null ? null
-    : `${(i / (n - 1) * w).toFixed(1)},${(h - (v - min) / span * (h - 6) - 3).toFixed(1)}`).filter(Boolean);
-  const x0 = pts[0].split(',')[0], x1 = pts.at(-1).split(',')[0], id = 'sg' + color.replace(/\W/g, '');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".32"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-    <path d="M${x0},${h} L${pts.join(' L')} L${x1},${h}Z" fill="url(#${id})"/>
-    <polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts.join(' ')}"/></svg>`;
-}
+// --- metrics: live value from the status poll, chart from the history poll ---
 const fmt = v => Math.round(v * 10) / 10;
-async function refreshHistory() {
-  const hist = (await api('/api/history')).history || [];
-  const el = $('#history');
-  if (!hist.length) { setHTML(el, '<div class="empty sm">Collecting… keep a server running to build history.</div>'); return; }
-  const series = [
-    ['CPU', '%', hist.map(p => p.cpu), '#6ea8ff'],
-    ['RAM', 'GB', hist.map(p => p.mem_mb != null ? p.mem_mb / 1024 : null), '#b18cff'],
-    ['Players', '', hist.map(p => p.players), '#f5b945'],
-    ['TPS', '', hist.map(p => p.tps), '#3ddc84'],
-  ];
-  setHTML(el, series.map(([label, unit, vals, color]) => {
-    const nums = vals.filter(v => v != null), last = nums.at(-1);
-    return `<div class="chart"><div class="chart-h"><span class="lbl">${label}</span><b>${last != null ? fmt(last) : '—'}<small>${unit}</small></b></div>
-      ${sparkline(vals, color)}<div class="chart-f">${nums.length ? `min ${fmt(Math.min(...nums))} · max ${fmt(Math.max(...nums))}` : '&nbsp;'}</div></div>`;
-  }).join(''));
+const ceil = (v, steps) => steps.find(s => s >= v) ?? Math.ceil(v);
+const METRICS = {  // every chart starts at zero, so a small wobble looks small
+  tps:     { label: 'TPS', get: p => p.tps, top: () => 20, unit: '' },
+  players: { label: 'Players', get: p => p.players, top: v => ceil(v, [4, 10, 20, 50, 100]), unit: '' },
+  cpu:     { label: 'CPU', get: p => p.cpu, top: v => ceil(v, [25, 50, 100]), unit: '%' },
+  mem:     { label: 'Memory', get: p => p.mem_mb != null ? p.mem_mb / 1024 : null, top: v => ceil(v, [2, 4, 8, 12, 16, 24, 32, 64, 128]), unit: ' GB' },
+};
+let hist = [];
+$('#metrics').innerHTML = Object.entries(METRICS).map(([k, m]) => `<div class="metric" data-m="${k}"><h2>${m.label}</h2><b>—</b><div class="m-sub"></div>
+  <div class="plot"><svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="${m.label}, last 40 minutes"></svg><i></i><u></u></div><div class="m-foot"></div></div>`).join('');
+function setMetric(k, v, sub, cls = '') {
+  const el = $(`[data-m=${k}]`), b = el.querySelector('b');
+  b.textContent = v; b.className = v === '—' ? 'none' : cls; el.querySelector('.m-sub').textContent = sub; el.querySelector('.m-sub').title = sub;
 }
+function metricFoot(el) {
+  const f = el.querySelector('.m-foot'); f.classList.remove('read');
+  setHTML(f, hist.length > 1 ? `<span>${ago(hist[0].t)}</span><span>${ago(hist.at(-1).t) === 'just now' ? 'now' : ago(hist.at(-1).t)}</span>` : '<span>Chart fills in while a server runs</span>');
+}
+function renderCharts() {
+  const t0 = hist.length ? hist[0].t : 0, span = hist.length > 1 ? hist.at(-1).t - t0 : 1;
+  for (const [k, m] of Object.entries(METRICS)) {
+    const el = $(`[data-m=${k}]`), vals = hist.map(m.get), nums = vals.filter(v => v != null);
+    const top = nums.length ? m.top(Math.max(...nums)) : 0;
+    const runs = [[]];  // break the line where samples are missing
+    hist.forEach((p, i) => {
+      if (vals[i] == null || (i && p.t - hist[i - 1].t > 45)) runs.push([]);
+      if (vals[i] != null) runs.at(-1).push(`${((p.t - t0) / span * 300).toFixed(1)},${(72 - Math.min(vals[i], top) / top * 70).toFixed(1)}`);
+    });
+    setHTML(el.querySelector('svg'), hist.length < 2 ? '' : runs.filter(r => r.length > 1).map(r =>
+      `<path d="M${r[0].split(',')[0]},72 L${r.join(' L')} L${r.at(-1).split(',')[0]},72Z" fill="var(--text)" opacity=".08"/>
+       <polyline fill="none" stroke="var(--muted)" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${r.join(' ')}"/>`).join(''));
+    el.querySelector('.plot i').textContent = hist.length > 1 && nums.length ? top + m.unit : '';
+    if (!el.querySelector('.m-foot').classList.contains('read')) metricFoot(el);
+  }
+}
+$$('.metric .plot').forEach(plot => {
+  const el = plot.parentElement, m = METRICS[el.dataset.m], line = plot.querySelector('u');
+  plot.onmousemove = e => {
+    if (hist.length < 2) return;
+    const r = plot.getBoundingClientRect(), t0 = hist[0].t, span = hist.at(-1).t - t0, t = t0 + (e.clientX - r.left) / r.width * span;
+    const p = hist.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), v = m.get(p);
+    line.style.display = 'block'; line.style.left = (p.t - t0) / span * 100 + '%';
+    const f = el.querySelector('.m-foot'); f.classList.add('read');
+    setHTML(f, `<span>${v != null ? fmt(v) + m.unit : 'No reading'}</span><span>${new Date(p.t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>`);
+  };
+  plot.onmouseleave = () => { line.style.display = 'none'; metricFoot(el); };
+});
+async function refreshHistory() { hist = (await api('/api/history')).history || []; renderCharts(); }
 async function refreshAlerts() {
   const a = (await api('/api/alerts')).alerts || [];
   setHTML($('#alerts'), a.length
-    ? a.slice(-15).reverse().map(x => `<div class="alert ${x.level === 'error' ? 'bad' : ''}"><i></i><div><div>${esc(x.text)}</div>
-        <small title="${new Date(x.at * 1000).toLocaleString()}">${ago(x.at)}</small></div></div>`).join('')
-    : '<div class="empty sm">All quiet — no alerts.</div>');
+    ? a.slice(-15).reverse().map(x => `<div class="alert ${esc(x.level)}">${esc(x.text)}<small title="${new Date(x.at * 1000).toLocaleString()}">${ago(x.at)}</small></div>`).join('')
+    : '<div class="empty">None since the dashboard was opened.</div>');
 }
 
 // --- players tab ---
 let lastPlayers = null, playerFilter = 'all', currentPlayer = null;
 async function refreshPlayers() {
   const d = await api('/api/players'); lastPlayers = d;
-  setHTML($('#players-note'), d.server_running ? '' : `${ic('info')}<span>Server offline — lists are read-only; start it to manage players.</span>`);
+  $('#players-note').textContent = d.server_running ? '' : d.players.length ? 'Start the server to change anything here.' : '';
   $('#banned-ips').textContent = (d.banned_ips && d.banned_ips.length) ? 'Banned IPs: ' + d.banned_ips.join(', ') : '';
   renderPlayersGrid();
 }
@@ -1115,15 +1015,15 @@ function renderPlayersGrid() {
   list = [...list].sort((a, b) => b.online - a.online);  // online first, then A–Z
   $('#players-count').textContent = list.length;
   setHTML($('#players-grid'), list.length ? list.map(p =>
-    `<button class="pcard${p.name === currentPlayer ? ' sel' : ''}" data-name="${esc(p.name)}">${avatar(p.name, p.online ? 'on' : '')}
-     <span class="pn">${esc(p.name)}</span><span class="tags">${p.opped ? '<i class="tag op">op</i>' : ''}${p.whitelisted ? '<i class="tag wl">wl</i>' : ''}${p.banned ? '<i class="tag ban">ban</i>' : ''}</span></button>`
-  ).join('') : `<div class="empty sm">${q ? 'No match.' : 'No players.'}</div>`);
+    `<button class="pcard${p.name === currentPlayer ? ' sel' : ''}" data-name="${esc(p.name)}"><span class="dot${p.online ? ' ok' : ''}" title="${p.online ? 'Online' : 'Offline'}"></span>
+     <span class="pn">${esc(p.name)}</span>${p.banned ? '<small class="bad">banned</small>' : p.opped ? '<small>op</small>' : ''}</button>`
+  ).join('') : `<div class="empty" style="padding:4px 8px">${d.players.length ? 'No players match.' : 'Players show up here after they first join.'}</div>`);
 }
 $('#player-search').oninput = renderPlayersGrid;
 $$('#player-filters .pf').forEach(b => {
   b.onclick = () => {
     playerFilter = b.dataset.f;
-    $$('#player-filters .pf').forEach(x => x.classList.toggle('active-f', x === b));
+    $$('#player-filters .pf').forEach(x => x.setAttribute('aria-pressed', x === b));
     renderPlayersGrid();
   };
 });
@@ -1132,26 +1032,22 @@ $('#players-grid').addEventListener('click', e => {
 });
 async function openPlayer(name) {
   const el = $('#player-detail');
-  if (name !== currentPlayer) el.innerHTML = '<div class="empty"><span class="spin"></span></div>';
+  if (name !== currentPlayer) el.innerHTML = '<div class="empty big"><span class="spin"></span></div>';
   currentPlayer = name; renderPlayersGrid();
+  if (!lastPlayers) await refreshPlayers();
   const d = await api('/api/server/player?name=' + encodeURIComponent(name));
-  if (d.error) { toast(d.error, 'err'); el.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
   if (currentPlayer !== name) return;  // user clicked someone else meanwhile
-  const running = !!(lastPlayers && lastPlayers.server_running);
-  el.innerHTML = playerDetailHtml(d, running);
+  if (d.error) { toast(d.error, 'err'); el.innerHTML = `<div class="empty big">${esc(d.error)}</div>`; return; }
+  el.innerHTML = playerDetailHtml(d, !!(lastPlayers && lastPlayers.server_running));
   if (d.online || d.has_data) {
     const inv = await api('/api/server/player/inventory?name=' + encodeURIComponent(name));
     if (currentPlayer !== name) return;
-    const box = $('#pd-inv');
-    if (box) {
-      if (inv && inv.items && inv.items.length) renderInventory(box, inv.items);
-      else { box.classList.add('muted'); box.textContent = (inv && inv.online) ? 'Empty inventory.' : 'Inventory unavailable.'; }
-    }
-    const ebox = $('#pd-ender');
-    if (ebox && inv && inv.ender && inv.ender.length) {
-      renderEnder(ebox, inv.ender);
-      const lbl = $('#pd-ender-label'); if (lbl) lbl.style.display = '';
-    }
+    const box = $('#pd-inv'); if (!box) return;
+    const has = inv && inv.items && inv.items.length;
+    box.innerHTML = has || (inv && inv.online)
+      ? `<div class="mc"><h3>Inventory</h3>${inventoryHtml(inv.items || [])}</div>`
+        + (inv.ender && inv.ender.length ? `<div class="mc"><h3>Ender chest</h3>${enderHtml(inv.ender)}</div>` : '')
+      : '<div class="empty">Couldn’t read this inventory.</div>';
   }
 }
 function itemName(id) {
@@ -1159,8 +1055,8 @@ function itemName(id) {
 }
 function slotHtml(item) {
   if (!item) return '<div class="slot"></div>';
-  const short = esc(item.id.replace(/^minecraft:/, '').replace(/_/g, ' '));
-  const inner = item.texture ? `<img src="${item.texture}" alt="">` : `<span class="noimg">${short}</span>`;
+  const short = esc(item.id.replace(/^[^:]+:/, '').replace(/_/g, ' '));
+  const inner = item.texture ? `<img src="${esc(item.texture)}" alt="" data-short="${short}">` : `<span class="noimg">${short}</span>`;
   const cnt = item.count > 1 ? `<span class="cnt">${item.count}</span>` : '';
   const enchants = item.enchants || [];
   const ench = enchants.map(esc).join('|');
@@ -1169,6 +1065,13 @@ function slotHtml(item) {
   return `<div class="slot" data-name="${esc(itemName(item.id))}" data-id="${esc(item.id)}"` +
          ` data-count="${item.count}" data-ench="${ench}">${inner}${glint}${cnt}</div>`;
 }
+// load/error don't bubble, so listen on the way down. Rendered icons shrink smoothly; raw 16px textures stay crisp.
+document.addEventListener('load', e => { if (e.target.matches?.('.slot img') && e.target.naturalWidth >= 64) e.target.style.imageRendering = 'auto'; }, true);
+document.addEventListener('error', e => {
+  if (!e.target.matches?.('.slot img')) return;
+  const name = document.createElement('span'); name.className = 'noimg'; name.textContent = e.target.dataset.short;
+  e.target.parentElement.querySelector('.glint')?.remove(); e.target.replaceWith(name);
+}, true);
 // Minecraft-style hover tooltip: item name + enchantment lines.
 (function () {
   let tip;
@@ -1198,33 +1101,17 @@ function slotHtml(item) {
     if (tip && e.target.closest && e.target.closest('.slot[data-name]')) tip.style.display = 'none';
   });
 })();
-function renderInventory(box, items) {
-  const by = {}; items.forEach(it => { by[it.slot] = it; });
-  const cell = s => slotHtml(by[s]);
-  const row = arr => `<div class="inv-row">${arr.map(cell).join('')}</div>`;
-  box.classList.remove('muted');
-  box.innerHTML = `<div class="inv">
+const byslot = items => Object.fromEntries(items.map(it => [it.slot, it]));
+const invRow = (by, from) => `<div class="inv-row">${Array.from({ length: 9 }, (_, i) => slotHtml(by[from + i])).join('')}</div>`;
+function inventoryHtml(items) {
+  const by = byslot(items), cell = s => slotHtml(by[s]);
+  return `<div class="inv">
     <div class="inv-col">${cell(103)}${cell(102)}${cell(101)}<div class="inv-gap"></div>${cell(100)}</div>
     <div class="inv-col inv-off">${cell(-106)}</div>
-    <div class="inv-main">
-      ${row([9, 10, 11, 12, 13, 14, 15, 16, 17])}
-      ${row([18, 19, 20, 21, 22, 23, 24, 25, 26])}
-      ${row([27, 28, 29, 30, 31, 32, 33, 34, 35])}
-      <div class="inv-gap"></div>
-      ${row([0, 1, 2, 3, 4, 5, 6, 7, 8])}
-    </div>
+    <div class="inv-main">${invRow(by, 9)}${invRow(by, 18)}${invRow(by, 27)}<div class="inv-gap"></div>${invRow(by, 0)}</div>
   </div>`;
 }
-function renderEnder(box, items) {
-  const by = {}; items.forEach(it => { by[it.slot] = it; });
-  const row = arr => `<div class="inv-row">${arr.map(s => slotHtml(by[s])).join('')}</div>`;
-  box.className = 'mcpanel';
-  box.innerHTML = `<div class="inv-main">
-    ${row([0, 1, 2, 3, 4, 5, 6, 7, 8])}
-    ${row([9, 10, 11, 12, 13, 14, 15, 16, 17])}
-    ${row([18, 19, 20, 21, 22, 23, 24, 25, 26])}
-  </div>`;
-}
+const enderHtml = items => `<div class="inv-main">${[0, 9, 18].map(n => invRow(byslot(items), n)).join('')}</div>`;
 function vitalPips(value, kind, icons) {
   if (value == null) return '—';
   const raw = (kind === 'heart') ? value.toFixed(1) : Math.round(value);
@@ -1239,87 +1126,73 @@ function vitalPips(value, kind, icons) {
     const bg = overlay ? `url(/static/mc/${overlay}.png), ${empty}` : empty;
     pips += `<span class="pip" style="background-image:${bg}"></span>`;
   }
-  return `<span class="pips" title="${raw} / 20">${pips}</span>`;
+  return `<span class="pips" role="img" aria-label="${raw} of 20" title="${raw} / 20">${pips}</span>`;
 }
 function playerDetailHtml(d, running) {
   const dis = running ? '' : ' disabled';                 // op/whitelist/ban act on the name, work offline
   const edis = (running && d.online) ? '' : ' disabled';  // live-entity actions need the player loaded
   const f = d.flags || {};
-  const tags = [f.opped && '<i class="tag op">operator</i>', f.whitelisted && '<i class="tag wl">whitelisted</i>',
-                f.banned && '<i class="tag ban">banned</i>'].filter(Boolean).join('');
-  let body = `<div class="empty">${ic('users')}<div>No saved data for this player yet — stats and inventory appear once they have joined the server.</div></div>`;
+  const tags = [f.opped && 'Operator', f.whitelisted && 'Whitelisted', f.banned && 'Banned'].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+  let body = '<div class="empty">Nothing saved for this player yet. Health and inventory appear once they have joined.</div>';
   if (d.online || d.has_data) {
     const p = d.pos, gms = ['survival', 'creative', 'adventure', 'spectator'];
     const pct = Math.max(0, Math.min(1, d.xp_progress || 0)) * 100;
-    const offNote = d.online ? '' :
-      `<div class="note" style="margin-bottom:14px">${ic('info')}<span>Offline — showing last-saved data. Kill/heal/feed, gamemode and teleport need the player online.</span></div>`;
-    body = `${offNote}<div class="he-inv">
-      <div class="he mcpanel">
-        <div class="xp-level">Level ${d.level != null ? Math.round(d.level) : '?'}</div>
-        <div class="xp-track"><div class="xp-prog" style="width:${pct}%"></div></div>
-        <div class="he-row">
-          <button class="he-btn kill pa" data-a="kill"${edis}>💀 Kill</button>
-          <div class="he-icons">${vitalPips(d.health, 'heart', d.icons)}</div>
-          <button class="he-btn heal pa" data-a="heal"${edis}>❤ Heal</button>
-        </div>
-        <div class="he-row">
-          <button class="he-btn kill pa" data-a="starve"${edis}>💀 Starve</button>
-          <div class="he-icons">${vitalPips(d.food, 'food', d.icons)}</div>
-          <button class="he-btn heal pa" data-a="feed"${edis}>🍗 Feed</button>
-        </div>
-        <div class="vitals">
-          <div class="vrow"><span class="lbl">Gamemode</span><select id="pd-gm"${edis}>${gms.map(m => `<option${m === d.gamemode ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
-          <div class="vrow"><span class="lbl">Position</span><span style="font-family:var(--mono);font-size:12.5px">${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)} · ${esc((d.dimension || '').replace('minecraft:', ''))}` : '—'}</span></div>
-          <div class="vrow"><span class="lbl">Teleport</span><input id="pd-x" placeholder="X"><input id="pd-y" placeholder="Y"><input id="pd-z" placeholder="Z"><button class="btn sm" id="pd-tp"${edis}>Go</button></div>
-        </div>
+    body = `${d.online ? '' : '<div class="note" style="margin-bottom:16px">Offline. This is how they were when they last left.</div>'}
+    <div class="pd-body">
+      <div class="vitals">
+        <span>Health</span><span class="v">${vitalPips(d.health, 'heart', d.icons)}<button class="btn sm pa" data-a="heal"${edis}>Heal</button><button class="btn sm red pa" data-a="kill"${edis}>Kill</button></span>
+        <span>Hunger</span><span class="v">${vitalPips(d.food, 'food', d.icons)}<button class="btn sm pa" data-a="feed"${edis}>Feed</button><button class="btn sm red pa" data-a="starve"${edis}>Starve</button></span>
+        <span>XP level ${d.level != null ? Math.round(d.level) : '—'}</span><span class="v"><span class="xp" title="${Math.round(pct)}% to the next level"><i style="width:${pct}%"></i></span></span>
+        <span>Gamemode</span><span class="v"><select id="pd-gm" aria-label="Gamemode"${edis}>${gms.includes(d.gamemode) ? '' : '<option selected disabled>unknown</option>'}${gms.map(m => `<option${m === d.gamemode ? ' selected' : ''}>${m}</option>`).join('')}</select></span>
+        <span>Position</span><span class="v">${p ? `${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)} in the ${esc((d.dimension || 'overworld').replace('minecraft:', '').replace(/_/g, ' '))}` : '—'}</span>
+        <span>Teleport to</span><span class="v">${['x', 'y', 'z'].map(a => `<input id="pd-${a}" inputmode="decimal" placeholder="${a.toUpperCase()}" aria-label="${a.toUpperCase()}"${edis}>`).join('')}<button class="btn sm" id="pd-tp"${edis}>Go</button></span>
       </div>
-      <div class="pd-inv-col">
-        <div class="lbl">Inventory</div>
-        <div id="pd-inv" class="mcpanel muted">Loading inventory…</div>
-        <div class="lbl" id="pd-ender-label" style="display:none">Ender chest</div>
-        <div id="pd-ender"></div>
-      </div>
+      <div id="pd-inv"><div class="empty">Loading inventory…</div></div>
     </div>`;
   }
-  return `<div class="pd-h">${avatar(d.name, 'lg' + (d.online ? ' on' : ''))}
-      <div><h2>${esc(d.name)}</h2><div class="tags">${pill(d.online ? 'online' : 'offline')}${tags}</div></div>
+  return `<div class="pd-h"><div><h2>${esc(d.name)}</h2><div class="top-sub">${state(d.online ? 'online' : 'offline')}${tags}</div></div>
       <div class="end" style="flex-wrap:wrap">
-        <button class="btn sm pa" data-a="${f.opped ? 'deop' : 'op'}"${dis}>${f.opped ? 'De-op' : 'Op'}</button>
-        <button class="btn sm pa" data-a="${f.whitelisted ? 'whitelist_remove' : 'whitelist_add'}"${dis}>${f.whitelisted ? 'Un-whitelist' : 'Whitelist'}</button>
-        <button class="btn sm bad pa" data-a="kick"${edis}>Kick</button>
-        <button class="btn sm bad pa" data-a="${f.banned ? 'pardon' : 'ban'}"${dis}>${f.banned ? 'Unban' : 'Ban'}</button>
-        <button class="btn sm icon ghost" id="pd-refresh" title="Refresh">${ic('refresh')}</button>
+        <button class="btn sm pa" data-a="${f.opped ? 'deop' : 'op'}"${dis}>${f.opped ? 'Remove op' : 'Make op'}</button>
+        <button class="btn sm pa" data-a="${f.whitelisted ? 'whitelist_remove' : 'whitelist_add'}"${dis}>${f.whitelisted ? 'Remove from whitelist' : 'Whitelist'}</button>
+        <button class="btn sm pa" data-a="kick"${edis}>Kick</button>
+        <button class="btn sm pa${f.banned ? '' : ' red'}" data-a="${f.banned ? 'pardon' : 'ban'}"${dis}>${f.banned ? 'Unban' : 'Ban'}</button>
+        <button class="btn sm icon quiet" id="pd-refresh" title="Refresh" aria-label="Refresh">${ic('refresh')}</button>
       </div></div>${body}`;
 }
 async function _playerAction(body, btn) {
   const r = await act('/api/server/player', body, null, btn);
-  if (!r.error) toast(`${body.action.replace('_', ' ')} · ${body.name}`);
+  if (!r.error) toast(`${PLAYER_DONE[body.action]} ${body.name}`);
   if (currentPlayer) openPlayer(currentPlayer);
   refreshPlayers();
 }
 $('#player-detail').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || !currentPlayer) return;
-  if (b.id === 'pd-refresh') { openPlayer(currentPlayer); return; }
-  if (b.id === 'pd-tp') { _playerAction({ name: currentPlayer, action: 'tp', x: $('#pd-x').value, y: $('#pd-y').value, z: $('#pd-z').value }, b); return; }
+  const name = currentPlayer;
+  if (b.id === 'pd-refresh') { openPlayer(name); return; }
+  if (b.id === 'pd-tp') {
+    const xyz = ['x', 'y', 'z'].map(a => $('#pd-' + a)), bad = xyz.find(i => !i.value.trim() || isNaN(i.value));
+    if (bad) { bad.focus(); toast('Enter a number for X, Y and Z', 'err'); return; }
+    _playerAction({ name, action: 'tp', x: xyz[0].value, y: xyz[1].value, z: xyz[2].value }, b); return;
+  }
   const a = b.dataset.a; if (!a) return;
-  if (['ban', 'kick', 'kill'].includes(a) && !await ask(`${cap(a)} ${currentPlayer}?`,
-      a === 'kill' ? 'Their inventory drops where they stand.' : 'They are disconnected from the server immediately.', cap(a))) return;
-  _playerAction({ name: currentPlayer, action: a }, b);
+  if (PLAYER_WARN[a] && !await ask(`${cap(a)} ${name}?`, PLAYER_WARN[a], cap(a))) return;
+  _playerAction({ name, action: a }, b);
 });
 $('#player-detail').addEventListener('change', e => {
   if (e.target.id === 'pd-gm') _playerAction({ name: currentPlayer, action: 'gamemode', mode: e.target.value });
 });
 
 // --- poll ---
+const quiet = p => p.catch(() => {});  // refreshStatus shows the connection banner for all of them
 function tick() {
-  refreshStatus(); refreshBot(); refreshPlayit(); refreshBackup(); refreshHistory(); refreshAlerts();
-  if (curTab === 'players') refreshPlayers();
+  [refreshStatus, refreshBot, refreshPlayit, refreshBackup, refreshHistory, refreshAlerts].forEach(f => quiet(f()));
+  if (curTab === 'players') quiet(refreshPlayers());
 }
 let initTab = 'overview';
 try { if (TABS.includes(localStorage.tab)) initTab = localStorage.tab; } catch (e) {}
 show(initTab);
-tick(); refreshStatus().then(refreshServers);  // status first so the running row shows the real state
-setInterval(() => { refreshServers(); tick(); }, 2000);
+tick(); quiet(refreshStatus().then(refreshServers));  // status first so the running row shows the real state
+setInterval(() => { quiet(refreshServers()); tick(); }, 2000);
 </script>
 </body>
 </html>

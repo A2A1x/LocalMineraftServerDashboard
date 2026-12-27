@@ -13,6 +13,7 @@
   "idle_shutdown_min": 15,
   "idle_grace_min": 5,
   "keep_awake": true,
+  "hosted_icons": true,
   "host": "127.0.0.1",
   "port": 8765
 }

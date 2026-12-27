@@ -254,24 +254,44 @@ def test_enchants():
     assert _nbt_enchants({"id": "minecraft:stick"}) == []
 
 
-def test_texture_for_vanilla():
-    if (HERE / "static" / "items" / "minecraft" / "diamond_sword.png").is_file():
-        assert _texture_for("minecraft:diamond_sword") == "/static/items/minecraft/diamond_sword.png"
+def test_texture_for():
+    for name in ("diamond_sword", "stone", "chest", "white_bed", "shulker_box", "shield", "crossbow"):
+        assert _texture_for(f"minecraft:{name}") == f"/static/items/minecraft/{name}.png"
+    assert _texture_for("stone") == "/static/items/minecraft/stone.png"
+    assert _texture_for("minecraft:not_an_item") is None
+    assert _texture_for("create:wrench") == "/api/item-icon?ns=create&name=wrench"
 
 
-def test_render_icons():
-    render = HERE / "static" / "items" / "render"
-    if not (render / "stone.png").is_file():
-        return  # pre-rendered 3D icons not shipped in this checkout
-    assert _texture_for("minecraft:stone") == "/static/items/render/stone.png"         # 3D render preferred
-    assert _texture_for("minecraft:spruce_slab") == "/static/items/render/spruce_slab.png"
-    if (render / "shield.png").is_file():                                              # special renders
-        assert _texture_for("minecraft:shield") == "/static/items/render/shield.png"
-        assert _texture_for("minecraft:wither_skeleton_skull") == "/static/items/render/wither_skeleton_skull.png"
-    if (HERE / "static" / "items" / "minecraft" / "crossbow.png").is_file():           # flat-filled item
-        assert _texture_for("minecraft:crossbow") == "/static/items/minecraft/crossbow.png"
-    if (HERE / "static" / "items" / "minecraft" / "apple.png").is_file():              # plain flat item
-        assert _texture_for("minecraft:apple") == "/static/items/minecraft/apple.png"
+def test_hosted_icons():
+    import app
+    png = app._PNG + b"icon"
+    host = {"namespaces.json": b'["create"]', "items/create/wrench.png": png}
+    asked = []
+
+    def download(path):
+        asked.append(path)
+        return None if offline else host.get(path, b"")
+    saved = app._icon_download, app.ICON_CACHE, app._current_server_folder
+    with tempfile.TemporaryDirectory() as d:
+        offline = False
+        app._icon_download, app.ICON_CACHE, app._current_server_folder = download, Path(d) / "c", lambda: None
+        try:
+            get = lambda ns, name: app.app.test_client().get("/api/item-icon", query_string={"ns": ns, "name": name})
+            assert get("create", "wrench").data == png
+            assert get("create", "missing").status_code == 404
+            assert get("private_mod", "thing").status_code == 404      # unlisted mods are never asked about
+            assert asked == ["namespaces.json", "items/create/wrench.png", "items/create/missing.png"]
+            offline = True
+            assert get("create", "wrench").data == png                 # hits and misses both come from the cache
+            assert get("create", "missing").status_code == 404
+            assert len(asked) == 3
+            assert get("create", "cogwheel").status_code == 404        # offline: not remembered as a miss
+            offline, host["items/create/cogwheel.png"] = False, png
+            assert get("create", "cogwheel").data == png
+            for ns, name in (("..", "x"), ("create", "../../x"), ("create", "/x"), (".", "x")):
+                assert get(ns, name).status_code == 400
+        finally:
+            app._icon_download, app.ICON_CACHE, app._current_server_folder = saved
 
 
 def test_nbt_playerdata():

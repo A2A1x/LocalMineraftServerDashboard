@@ -1,6 +1,6 @@
 # Local Minecraft Server Dashboard
 
-![Minecraft Server Dashboard — every tab at a glance](docs/splash.png)
+![Minecraft Server Dashboard: the Overview and Players tabs](docs/splash.png)
 
 A native Windows desktop app to run and monitor your local Minecraft servers, plus the companion
 [Discord bot](https://github.com/A2A1x/MinecraftServerDiscordBot) and a [playit.gg](https://playit.gg)
@@ -17,46 +17,43 @@ single `.exe`.
 
 Everything at a glance.
 
-- **Server card** — state, name, join address (click to copy), uptime, version, MOTD and who's online.
-  When the server is offline it turns into a **Start last server** button.
-- **Gauges** for **TPS** (colour shifts green → amber → red as it drops), **CPU**, **RAM** (against
-  system memory) and **players** (online / max).
-- **Services** — the Discord bot and playit tunnel, each with a one-click Start / Stop.
-- **History** — ~40 minutes of CPU, RAM, player count and TPS, sampled every 10 s, with min / max.
-- **Alerts** — low TPS, low disk space, crashes and idle-shutdown warnings, with relative timestamps
-  (optionally also posted to Discord).
-- **Console** — the live server log, with a jump to the full console.
+- **TPS, players, CPU and memory**, each with its current value over ~40 minutes of history (sampled
+  every 10 s). Charts start at zero, and pointing at one reads out the value and time. TPS says when
+  the server is running slow or lagging badly.
+- **Console**: the live server log, with a jump to the full console.
+- **Online**: who's on. Click a name to open them on the Players tab.
+- **Services**: the Discord bot and playit tunnel, each with a Start / Stop.
+- **Alerts**: low TPS, low disk space, crashes and idle-shutdown warnings (optionally also posted to
+  Discord).
 
 ### Server
 
 ![Server tab](docs/server.png)
 
-- **Servers** — every folder under your servers folder that has a `server.properties`, with its
-  port and start script (pick one if there are several). Only one runs at a time; starting one
-  stops any other.
-- **Status** — address, uptime, version, players, TPS / MSPT (plus the 5 s → 15 m series from
-  spark), CPU, memory, JVM threads, disk I/O and system RAM.
-- **Online now** — kick, ban, op or whitelist anyone who's on.
-- **Quick actions** — save-all, clear weather, day / night, and **stop with a 30 s warning** that
-  counts players down in chat first.
-- **Backups** — one-click world backup (save-off → zip → save-on, keeps the last N) and the list of
+- **Servers**: every folder under your servers folder that has a `server.properties`, with its
+  port and start script (pick one if there are several). Only one runs at a time, so while one is
+  running the others offer **Switch**, which stops it first.
+- **Details**: version, local address, CPU, memory, JVM threads, disk I/O, tick time and the
+  5 s to 15 min TPS series from spark.
+- **Online**: kick or ban anyone who's on, or click a name for everything else.
+- **World backups**: one-click backup (save-off → zip → save-on, keeps the last N) and the list of
   existing zips.
-- **Console** — level-coloured live log (streamed for servers the app started, tailed from
+- **Console**: level-coloured live log (streamed for servers the app started, tailed from
   `logs/latest.log` for ones it reconnected to), filter, pause, download `latest.log`, and a command
-  box with ↑ / ↓ history. Reconnected servers take commands over **RCON**.
-- **Stop** is always a clean `stop` (world save) before any force-kill.
+  box with ↑ / ↓ history. Below it are buttons for save world, clear weather, day and night.
+  Reconnected servers take commands over **RCON**, and the reply shows under the log.
 
 ### Players
 
 ![Players tab](docs/players.png)
 
 - **Roster** of everyone the server knows (usercache, ops, whitelist, bans) with search and
-  All / Online / Allowed / OPs / Banned filters. Online players sort to the top.
+  All / Online / Whitelist / Ops / Banned filters. Online players sort to the top.
 - **Player detail** — XP level, hearts and hunger drawn with the game's own sprites, gamemode,
   position and dimension, plus **kill / heal / feed / starve**, gamemode switch and **teleport**.
 - **Inventory and ender chest** laid out like the in-game screen, with armour, offhand, stack
   counts, an enchantment shimmer and Minecraft-style hover tooltips (item name + enchantments).
-  Modded item icons are pulled from the server's mod jars.
+  Modded items get rendered icons too, downloaded the first time you see them.
 - **Op / whitelist / kick / ban** (and their undo) right from the header.
 - Online players are read live over RCON; offline players come from their saved
   `playerdata/*.dat`, with the live-only actions greyed out.
@@ -77,7 +74,7 @@ in a `modpack.txt` in the server's folder; servers without one show no link.
 
 ![Tunnel tab](docs/tunnel.png)
 
-The playit.gg join address with a copy button, the tunnel's phase / uptime / version, manual start /
+The playit.gg join address with a copy button, the tunnel's state, uptime and version, manual start /
 stop and the agent log. The tunnel **follows the server**: it comes up when a server starts and goes
 down when it stops.
 
@@ -88,16 +85,20 @@ down when it stops.
 - Pick the **servers folder** (native folder picker).
 - Edit a server's **`server.properties`** — MOTD, difficulty, gamemode, player cap, view / simulation
   distance, spawn protection and toggles for PvP, hardcore, whitelist, the Nether, flight and
-  command blocks.
+  command blocks. Only the values you edit are written, and unsaved edits are kept when you switch tabs.
 - Set the JVM **memory** (`-Xmx` / `-Xms`) in its start script / `user_jvm_args.txt`.
 - Browse and filter the installed **mods**.
 
 ### Around the app
 
-- **Sidebar** with live status dots for the server, bot and tunnel, and an online-player count. It
+- **Sidebar** with live status for the server, bot and tunnel, and an online-player count. It
   collapses to icons on narrow windows.
-- **Top bar** with **Start all**, **Server + tunnel** (stop both, keep the bot) and **Stop all**.
-  Destructive actions ask first; results and errors pop up as notifications.
+- **Top bar** with the running server, the join address (click to copy) and the power buttons that
+  apply right now: **Start** the last server, **Start everything**, **Stop server** (the tunnel closes
+  with it, the bot keeps running) and **Stop everything**.
+- **Stopping** asks first, and can count players down in chat for 30 seconds. It is always a clean
+  `stop` (world save) before any force-kill, except for a reconnected server without RCON, which can
+  only be force-closed; the prompt says so.
 - **Runs itself**: a scheduled daily restart, auto-restart on crash, and idle auto-shutdown when
   nobody's on. It can keep the PC awake while open (`keep_awake`).
 - **Reconnects on reopen** — adopts a server or bot that's already running when you launch it again.
@@ -155,6 +156,7 @@ copy config.example.json config.json
 | `idle_shutdown_min` / `idle_grace_min` | Stop the server after N min with no players (0 = off); ignore the first `idle_grace_min` after startup |
 | `keep_awake` | Keep the PC awake (prevents system sleep, not the display) while the dashboard is open so the server/tunnel stay reachable; sleeps normally once closed. Windows-only |
 | `playit_exe` / `playit_log` | Paths to the playit CLI and its log (defaults are the standard install) |
+| `hosted_icons` | Download modded item icons from `assets.rendermite.dev` (see [Notes](#notes)) |
 | `host` / `port` | Where the dashboard listens |
 
 ## Notes
@@ -167,10 +169,11 @@ copy config.example.json config.json
   overwritten when it stops — edit while stopped.
 - The player-panel heart / hunger icons in `static/mc/` and the item / block icons in
   `static/items/` are Minecraft textures © Mojang / Microsoft, included for the player detail
-  view. The 3D block icons in `static/items/render/` are rendered from vanilla block models the
-  way the game does (isometric pose + face shading + tint); regenerate them for another version
-  with `py tools/render_icons.py <client.jar> static/items/render` (needs `Pillow` + `numpy`).
-  Modded item icons aren't shipped — they're pulled on demand from the selected server's mod jars.
+  view. The item icons were rendered by [Rendermite](https://github.com/nodecraft/rendermite) and
+  come from Nodecraft's CDN; update them for a new version with `py tools/fetch_icons.py <version>`.
+- Modded item icons aren't shipped. They're downloaded from the same CDN when first viewed and kept in
+  `icon-cache/`, falling back to the texture in the mod's jar. The CDN sees which modded items you
+  look at (nothing about players or servers); set `hosted_icons` to `false` to use only the jars.
 
 ## Test
 

@@ -39,6 +39,7 @@ DEFAULTS = {
     "idle_shutdown_min": 15,  # stop the server after this many minutes with no players; 0 disables
     "idle_grace_min": 5,  # don't start the idle clock until the server's been up this long
     "keep_awake": True,  # keep the PC awake (system sleep only) while the dashboard is open; sleeps normally once closed
+    "hosted_icons": True,  # download modded item icons from assets.rendermite.dev (tells it which items you view)
     "host": "127.0.0.1",
     "port": 8765,
 }
@@ -382,7 +383,8 @@ def index():
 @app.get("/api/servers")
 def api_servers():
     running = SERVER_META.get("name") if SERVER and SERVER.alive() else None
-    return jsonify({"servers": scan_servers(SERVERS_ROOT), "running": running})
+    return jsonify({"servers": scan_servers(SERVERS_ROOT), "running": running,
+                    "last": _load_state().get("last_server")})
 
 
 @app.get("/api/settings")
@@ -1015,21 +1017,81 @@ def _texture_for(item_id):
     ns, _, name = item_id.partition(":")
     if not name:
         ns, name = "minecraft", ns
-    if ns == "minecraft" and (RES / "static" / "items" / "render" / f"{name}.png").is_file():
-        return f"/static/items/render/{name}.png"  # pre-rendered 3D block icon
+    if ns != "minecraft":
+        return f"/api/item-icon?ns={ns}&name={name}"  # looked up when the browser asks for it
     if (RES / "static" / "items" / ns / f"{name}.png").is_file():
-        return f"/static/items/{ns}/{name}.png"  # shipped vanilla flat texture
-    folder = _current_server_folder()  # modded: pull from the selected server's mods
-    if folder and (ns, name) in _icon_index(folder):
-        return f"/api/item-icon?ns={ns}&name={name}"
+        return f"/static/items/{ns}/{name}.png"
     return None
+
+
+ICON_HOST = "https://assets.rendermite.dev/icons/modded"  # Nodecraft's pre-rendered mod icons
+ICON_CACHE = HERE / "icon-cache"
+_PNG = b"\x89PNG\r\n\x1a\n"
+_icon_retry = [0.0]  # after a failed download, leave the network alone until then
+
+
+def _icon_download(path: str):
+    """GET a file from the icon host. b"" = it has no such file, None = couldn't reach it."""
+    if time.time() < _icon_retry[0]:
+        return None
+    try:
+        req = urllib.request.Request(f"{ICON_HOST}/{path}", headers={"User-Agent": "icon-fetch/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return r.read(2_000_000)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return b""
+    except OSError:
+        pass
+    _icon_retry[0] = time.time() + 60
+    return None
+
+
+def _cached_download(path: str, file: Path, max_age: float):
+    """Contents of `file`, downloading it first if it's missing or older than max_age.
+    A miss is cached as an empty file, so each icon is asked for once per max_age."""
+    try:
+        if time.time() - file.stat().st_mtime < max_age:
+            return file.read_bytes()
+    except OSError:
+        pass
+    data = _icon_download(path)
+    if data is None:  # offline: an outdated copy beats nothing
+        return file.read_bytes() if file.is_file() else None
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_name(f"{file.name}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(data)
+        tmp.replace(file)
+    except OSError:
+        pass  # still usable, just not cached
+    return data
+
+
+def _hosted_icon(ns: str, name: str):
+    """PNG bytes of a modded item's rendered icon, or None. Only asks about mods the host lists."""
+    if not CONFIG.get("hosted_icons", True):
+        return None
+    try:
+        known = json.loads(_cached_download("namespaces.json", ICON_CACHE / "namespaces.json", 7 * 86400) or b"[]")
+    except ValueError:
+        known = []
+    if ns not in known:
+        return None
+    data = _cached_download(f"items/{ns}/{name}.png", ICON_CACHE / ns / (name.replace("/", "__") + ".png"), 30 * 86400)
+    return data if data and data.startswith(_PNG) else None
 
 
 @app.get("/api/item-icon")
 def api_item_icon():
+    """A modded item's icon: rendered if the icon host has it, else the texture in the mod's jar."""
     ns, name = request.args.get("ns", ""), request.args.get("name", "")
-    if not re.fullmatch(r"[a-z0-9_.\-]+", ns) or not re.fullmatch(r"[a-z0-9_./\-]+", name):
+    if (not re.fullmatch(r"[a-z0-9_.\-]+", ns) or not re.fullmatch(r"[a-z0-9_./\-]+", name)
+            or ".." in ns + name or ns == "." or name.startswith("/")):  # these become file paths
         return "bad request", 400
+    data = _hosted_icon(ns, name)
+    if data:
+        return Response(data, mimetype="image/png", headers={"Cache-Control": "max-age=86400"})
     folder = _current_server_folder()
     hit = _icon_index(folder).get((ns, name)) if folder else None
     if not hit:
@@ -1039,7 +1101,7 @@ def api_item_icon():
             data = z.read(hit[1])
     except Exception:
         return "not found", 404
-    return Response(data, mimetype="image/png", headers={"Cache-Control": "max-age=86400"})
+    return Response(data, mimetype="image/png", headers={"Cache-Control": "max-age=300"})  # may improve once online
 
 
 @app.get("/api/server/player/inventory")
